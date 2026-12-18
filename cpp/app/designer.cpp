@@ -361,7 +361,7 @@ void Designer::drawToolbar() {
         ImGui::EndDisabled();
         if (bad) {
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", badType ? tr("This type does not fit the elements: choose Area or Custom. The layout is not sent to the board with it.") : tr("The layout has an error (see Check)."));
+            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", badType ? tr("This type does not fit the elements: choose Area. The layout is not sent to the board with it.") : tr("The layout has an error (see Check)."));
         }
         ImGui::SameLine();
         if (ImGui::Button(tr("Cancel"))) ImGui::CloseCurrentPopup();
@@ -1079,7 +1079,7 @@ void Designer::drawTagWindow() {
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button(tr("Close"))) ImGui::CloseCurrentPopup();
-    if (badType) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("This type does not fit the elements: choose Area or Custom. The layout is not sent to the board with it."));
+    if (badType) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("This type does not fit the elements: choose Area. The layout is not sent to the board with it."));
     else if (bad) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("The layout has an error (see Check)."));
     if (loadStatus && !loadStatus().empty()) drawOutcome(loadStatus());
     ImGui::EndPopup();
@@ -1338,16 +1338,12 @@ void Designer::drawInspector() {
                     header.type = static_cast<std::uint8_t>(t);
                 }
             }
-            if (ImGui::Selectable((std::string(tr("Custom")) + " (" + std::to_string(joue::CustomModuleType) + ")").c_str(), joue::isCustomModuleType(header.type))) {
-                pushUndo();
-                header.type = static_cast<std::uint8_t>(joue::CustomModuleType);
-            }
             ImGui::EndCombo();
         }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Your own layouts take Area or Custom. A manufacturer's type is offered only while the layout still has that module's elements (opened from an original or from the instrument): the board runs code of its own for some types, and a Scaler type on other elements makes it stop sending."));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Your own layouts take Area. A manufacturer's type is offered only while the layout still has that module's elements (opened from an original or from the instrument): the board runs code of its own for some types, and a Scaler type on other elements makes it stop sending."));
         if (!joue::typeFitsLayout(design_.toBytes())) {
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.4f, 1.0f));
-            ImGui::TextWrapped("%s", tr("This type does not fit the elements: choose Area or Custom. The layout is not sent to the board with it."));
+            ImGui::TextWrapped("%s", tr("This type does not fit the elements: choose Area. The layout is not sent to the board with it."));
             ImGui::PopStyleColor();
             if (ImGui::SmallButton(tr("Use Area"))) {
                 pushUndo();
