@@ -118,7 +118,7 @@ std::optional<Bytes> TransferClient::read(const std::string& name) {
         if (!message || std::holds_alternative<sysex::Nak>(*message)) return std::nullopt;
         if (std::holds_alternative<sysex::Eof>(*message)) return received;
         if (auto* data = std::get_if<sysex::Data>(&*message)) {
-            if (data->packet != expected) return std::nullopt;
+            if (!data->checksumValid || data->packet != expected) return std::nullopt;
             expected = (expected + 1) % sysex::PacketCount;
             received.insert(received.end(), data->data.begin(), data->data.end());
             if (acknowledgeReceived_) port_.send(sysex::ack(data->packet));
