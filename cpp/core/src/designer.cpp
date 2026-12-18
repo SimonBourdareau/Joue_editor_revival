@@ -1000,6 +1000,22 @@ std::size_t Design::addPadGrid(Box area, int rows, int columns, int gap, int fir
     return last;
 }
 
+namespace {
+#include "originals_data.inc"
+}  // namespace
+
+const std::vector<OriginalLayout>& originalLayouts() {
+    static const std::vector<OriginalLayout> layouts = [] {
+        std::vector<OriginalLayout> list;
+        for (const RawOriginal& raw : kOriginals) {
+            Bytes bytes(raw.data, raw.data + raw.size);
+            list.push_back({raw.name, raw.source, bytes[0], bytes});
+        }
+        return list;
+    }();
+    return layouts;
+}
+
 const std::vector<MackieLayout>& mackieLayouts() {
     static const std::vector<MackieLayout> layouts = {
         {"Arm, solo, mute and select of 8 tracks", 4, 8, 0, 8},

@@ -124,6 +124,19 @@ void Designer::newDesign(int slots) {
     status_ = "New empty module on " + std::to_string(slots) + (slots == 1 ? " slot." : " slots.");
 }
 
+void Designer::newFromOriginal(int index) {
+    const std::vector<joue::OriginalLayout>& originals = joue::originalLayouts();
+    if (index < 0 || index >= static_cast<int>(originals.size())) return;
+    design_ = joue::Design::fromBytes(originals[static_cast<std::size_t>(index)].bytes);
+    path_.clear();
+    undo_.clear();
+    redo_.clear();
+    clearPicks();
+    dirty_ = false;
+    scriptLoaded_ = false;
+    status_ = "Opened an original layout: change it if you want, then write it to a tag.";
+}
+
 bool Designer::openFile(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
@@ -218,6 +231,14 @@ void Designer::drawToolbar() {
             char label[96];
             std::snprintf(label, sizeof label, slots == 1 ? tr("%d slot (%d mm)") : tr("%d slots (%d mm)"), slots, slots * 90);
             if (ImGui::Selectable(label)) newDesign(slots);
+        }
+        ImGui::Separator();
+        ImGui::TextDisabled("%s", tr("From an original:"));
+        const std::vector<joue::OriginalLayout>& originals = joue::originalLayouts();
+        for (int i = 0; i < static_cast<int>(originals.size()); ++i) {
+            const joue::OriginalLayout& original = originals[static_cast<std::size_t>(i)];
+            if (ImGui::Selectable(original.name.c_str())) newFromOriginal(i);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(original.source.c_str()));
         }
         ImGui::EndPopup();
     }
@@ -895,7 +916,11 @@ bool Designer::drawSlotState(int slot, bool erase) {
         std::snprintf(line, sizeof line, erase ? tr("Slot %d holds a %s, a manufacturer's module. It is never erased: its layout could not be put back. To change its settings, use Edit on it in the live window.") : tr("Slot %d holds a %s, a manufacturer's module. It cannot be overwritten: its layout would be lost. Take it out to write a tag here."), slot, name.c_str());
     } else if (kind == joue::TagKind::Custom) {
         color = erase ? green : amber;
-        std::snprintf(line, sizeof line, erase ? tr("Slot %d holds a %s with a custom layout. It can be erased: the tag is read twice first.") : tr("Slot %d holds a %s with a custom layout. It cannot be overwritten directly: erase it first with Erase a tag."), slot, name.c_str());
+        if (found.first && joue::hasRevivalMark(found.second)) {
+            std::snprintf(line, sizeof line, erase ? tr("Slot %d holds a %s written by Joué Revival. It can be erased: the tag is read twice first.") : tr("Slot %d holds a %s written by Joué Revival. It cannot be overwritten directly: erase it first with Erase a tag."), slot, name.c_str());
+        } else {
+            std::snprintf(line, sizeof line, erase ? tr("Slot %d holds a %s with a custom layout. It can be erased: the tag is read twice first.") : tr("Slot %d holds a %s with a custom layout. It cannot be overwritten directly: erase it first with Erase a tag."), slot, name.c_str());
+        }
         allowed = erase;
     } else {
         color = red;
@@ -957,13 +982,19 @@ void Designer::drawTagWindow() {
             ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", line);
         }
     }
+    ImGui::Checkbox(tr("Mark the tag as written by Joué Revival (it can then be erased and written again)"), &markTag_);
+    ImGui::TextDisabled("%s", tr("The mark is one byte of the module header. If the board or another editor does not accept it, untick it."));
     ImGui::Checkbox(tr("A blank tag is in this slot, and no module"), &tagConfirmed_);
     bool bad = false;
     for (const std::string& line : design_.problems()) bad = bad || line.rfind("Error", 0) == 0;
     bool ready = canWriteTag && canWriteTag();
     ImGui::BeginDisabled(bad || !tagConfirmed_ || !ready || !slotAllows || !fits);
     if (ImGui::Button(tr("Write the tag"))) {
-        if (writeTag) writeTag(tagSlot_, design_.toBytes());
+        if (writeTag) {
+            joue::Bytes bytes = design_.toBytes();
+            if (bytes.size() > 7) bytes[7] = markTag_ ? joue::RevivalMark : (bytes[7] == joue::RevivalMark ? 0 : bytes[7]);
+            writeTag(tagSlot_, bytes);
+        }
     }
     ImGui::EndDisabled();
     ImGui::SameLine();

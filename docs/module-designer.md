@@ -34,7 +34,7 @@ The toolbar has two rows.
 
 | Button | What it does |
 |---|---|
-| **New** | An empty layout; a small menu asks for 1 slot (90 mm), 2 slots (180 mm) or 3 slots (270 mm). |
+| **New** | An empty layout; a small menu asks for 1 slot (90 mm), 2 slots (180 mm) or 3 slots (270 mm), or lists **From an original**: the layout of a manufacturer's module to start from (see below). |
 | **Undo**, **Redo** | Every change; also Ctrl+Z and Shift+Ctrl+Z on the surface. |
 | path field, **Open**, **Save** | Where the layout is kept, and the two buttons that read and write that file. |
 | **Print...** | A PDF at real size. |
@@ -185,6 +185,14 @@ The program refuses to write if the board reports a module in that slot, if the 
 
 **A new NTAG216 is not empty.** From the factory its first page holds the empty NDEF message (`03 00 FE 00`); a tag that a phone has formatted may hold an empty record instead (`03 03 D0 00 00 FE`). The board reads that first byte as the type of a module, so a new tag shows up as *Bubbles*. The program recognises it from what is on the tag, and treats it as blank: the slot shows no module, **Write to a tag...** is allowed, and **Erase a tag...** says it is already blank. In the Detection log the announcement says *Bubbles or a new tag*, and once the tag is read the log says *a new tag, not a module* with the first bytes it read. A tag that holds other data, such as a text written with a phone, is not taken for a new one: blank it with an NFC app first.
 
+## Starting from an original
+
+**New > From an original** opens the layout of a manufacturer's module in the designer: Pro Grand Clavier, Scaler, Matrix and Grand Fretboard (read from real Pro modules), and Play Piano, Keys, Drum, Guitar and Audio (the official J-Play base files). Change it or keep it, then **Write to a tag...**. Use it to put a module back on a new tag when its own tag no longer works. The other settings of a preset can then be sent to the module with **Upload to Joué**, as for any module. Strips, Rounds, Bubbles, Synth, Area and Fretboard are not offered: there is no real layout of them to start from.
+
+## The mark
+
+**Write to a tag...** has a box, ticked by default: *Mark the tag as written by Joué Revival*. The mark is one byte of the module header (offset 7, which is zero in every module read so far). A marked tag counts as a copy that Revival made: it can be erased and written again, even when its layout is a manufacturer's. A tag without the mark is never erased if its layout is a manufacturer's. The mark is new and has not been tried on a board: if the board or another editor does not accept it, untick the box.
+
 ## Erasing a tag
 
 **Erase a tag...** blanks the tag in a slot, **only if it holds a custom layout**. The window says so in red.
@@ -201,7 +209,8 @@ Both windows (**Write to a tag...** and **Erase a tag...**) tell you what is in 
 | What is in the slot | **Write to a tag...** | **Erase a tag...** | **Edit** and **Upload to Joué** | **Restore** |
 |---|---|---|---|---|
 | A **manufacturer's module** (Pads, Grand Clavier, Scaler, Grand Fretboard, Play...) | Refused: the board reports a module, and the tag is read first (*holds a manufacturer layout*). | Refused (*holds a manufacturer layout*). | Allowed: only the settings you changed are written; the layout, type and colour stay; the original is saved to a file first and the result is read back. | Writes the saved layout back. |
-| A tag **written from a copy of a factory layout** | Refused, as above. | Refused: counts as a manufacturer's. | Allowed, as above. | Writes the saved layout back. |
+| A tag **written from a copy of a factory layout, without the mark** | Refused, as above. | Refused: counts as a manufacturer's. | Allowed, as above. | Writes the saved layout back. |
+| A tag **written by Joué Revival, with the mark** (even with a factory layout) | Refused (*erase it first*). | **Allowed**, as for a custom tag. | Allowed: only the settings change. | Writes the saved layout back. |
 | A **custom tag** (a layout drawn in the designer) | Refused (*already holds a layout, erase it first*). | **Allowed**: red warning, the tag is read twice, its type must be the one the board announced. | **Opens in the module designer** (its records are not those of a factory layout): the original is saved to a file first, and **Save** writes a separate `-edited.bin` file; to put the result on the tag, erase it then write it. | Not applicable. |
 | A tag with a layout of a **type the program does not know** | Refused. | Refused: it may be a manufacturer's. | Opens in the module designer when its layout can be read; otherwise not available. | Not applicable. |
 | A **blank** tag, or a **new** one (it reads as a Pro Bubbles of version 0) | **Allowed**: the tag is detected, the board gives the full privileges, the layout is written and read back. | Nothing to do: *already blank*. | Nothing to edit. | Not applicable. |

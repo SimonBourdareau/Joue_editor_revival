@@ -30,6 +30,7 @@ public:
     std::function<std::pair<bool, joue::Bytes>(int)> slotModule;
 
     void newDesign(int slots);
+    void newFromOriginal(int index);
     bool openFile(const std::string& path);
     bool openBlob(const joue::Bytes& blob, const std::string& savePath, const std::string& source);
     bool saveFile(const std::string& path);
@@ -92,6 +93,7 @@ private:
     float dragStartX_ = 0, dragStartY_ = 0;
     bool created_ = false;
     int mackieLayout_ = 0;
+    bool markTag_ = true;
     int gridRows_ = 4, gridColumns_ = 4, gridGap_ = 2, gridFirstNote_ = 36, gridRowStep_ = 4, gridChannel_ = 1;
     int keyboardWhite_ = 8, keyboardFirst_ = 48, keyboardChannel_ = 1;
     bool printLetter_ = false, printLabels_ = true, printGrid_ = false, printMarks_ = true;  // the choices of the print window

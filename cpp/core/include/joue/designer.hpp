@@ -48,6 +48,16 @@ struct MackieLayout {
 };
 const std::vector<MackieLayout>& mackieLayouts();
 
+// A layout of a manufacturer's module that a design can start from: the whole blob (type, settings and every element), with the security and
+// checksum bytes at zero, since writing a tag computes them from the tag's id.
+struct OriginalLayout {
+    std::string name;
+    std::string source;
+    int type;
+    Bytes bytes;
+};
+const std::vector<OriginalLayout>& originalLayouts();
+
 // One numeric field of an element record: where it lives, how wide it is and its sensible range.
 struct FieldSpec {
     const char* name;

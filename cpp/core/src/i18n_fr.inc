@@ -883,4 +883,12 @@ static const char* const kFrench[] = {
     "Report a bug...\tSignaler un bogue...",
     "Bug report copied to the clipboard: paste it in a GitHub issue.\tRapport de bogue copié dans le presse-papiers : collez-le dans un ticket GitHub.",
     "Copy the detection log\tCopier le journal de détection",
+    "From an original:\tÀ partir d'un original :",
+    "Read from a real Pro module\tLu sur un vrai module Pro",
+    "Official J-Play base file\tFichier de base officiel de J-Play",
+    "Opened an original layout: change it if you want, then write it to a tag.\tDisposition d'origine ouverte : modifiez-la si vous voulez, puis écrivez-la sur une puce.",
+    "Mark the tag as written by Joué Revival (it can then be erased and written again)\tMarquer la puce comme écrite par Joué Revival (elle pourra ensuite être effacée et réécrite)",
+    "The mark is one byte of the module header. If the board or another editor does not accept it, untick it.\tLa marque est un octet de l'en-tête du module. Si la carte ou un autre éditeur ne l'accepte pas, décochez-la.",
+    "Slot %d holds a %s written by Joué Revival. It can be erased: the tag is read twice first.\tL'emplacement %d contient un %s écrit par Joué Revival. Il peut être effacé : la puce est d'abord lue deux fois.",
+    "Slot %d holds a %s written by Joué Revival. It cannot be overwritten directly: erase it first with Erase a tag.\tL'emplacement %d contient un %s écrit par Joué Revival. Il ne peut pas être écrasé directement : effacez-le d'abord avec Effacer une puce.",
     nullptr};

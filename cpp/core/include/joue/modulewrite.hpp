@@ -41,6 +41,11 @@ PushReport writeBlankTag(Device& device, TransferClient& client, int slot, const
 constexpr int CustomModuleType = 200;
 inline bool isCustomModuleType(int type) { return type >= CustomModuleType; }
 
+// The byte of the module header that Joué Revival sets (the second reserved byte, offset 7, which is zero in every module that has been read) on a tag it
+// writes. A tag with the mark can be erased and written again, even when its layout is that of a manufacturer's module, since it is a copy that Revival made.
+constexpr std::uint8_t RevivalMark = 0x52;
+bool hasRevivalMark(const Bytes& blob);
+
 enum class TagKind { Empty, Custom, Manufacturer, Unknown };
 
 // A new NTAG216 is not empty: its first memory page holds the empty NDEF message, the bytes 03 00 FE, and a tag that a phone has formatted may hold an empty

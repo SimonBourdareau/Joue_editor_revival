@@ -34,7 +34,7 @@ La barre d'outils a deux rangées.
 
 | Bouton | Ce qu'il fait |
 |---|---|
-| **Nouveau** | Une disposition vide ; un petit menu demande 1 emplacement (90 mm), 2 emplacements (180 mm) ou 3 emplacements (270 mm). |
+| **Nouveau** | Une disposition vide ; un petit menu demande 1 emplacement (90 mm), 2 emplacements (180 mm) ou 3 emplacements (270 mm), ou liste **À partir d'un original** : la disposition d'un module du fabricant pour commencer (voir plus bas). |
 | **Annuler**, **Rétablir** | Chaque modification ; aussi Ctrl+Z et Maj+Ctrl+Z sur la surface. |
 | champ du chemin, **Ouvrir**, **Enregistrer** | Où la disposition est gardée, et les deux boutons qui lisent et écrivent ce fichier. |
 | **Imprimer...** | Un PDF à la taille réelle. |
@@ -185,6 +185,14 @@ Le programme refuse d'écrire si la carte signale un module dans cet emplacement
 
 **Une NTAG216 neuve n'est pas vide.** Dès l'usine sa première page contient le message NDEF vide (`03 00 FE 00`) ; une puce qu'un téléphone a formatée peut contenir à la place un enregistrement vide (`03 03 D0 00 00 FE`). La carte lit ce premier octet comme le type d'un module : une puce neuve apparaît donc comme *Bubbles*. Le programme la reconnaît d'après ce qu'il y a sur la puce, et la traite comme vierge : l'emplacement ne montre aucun module, **Écrire sur une puce...** est permis, et **Effacer une puce...** dit qu'elle est déjà vierge. Dans le journal de détection l'annonce dit *Bubbles ou une puce neuve*, et une fois la puce lue le journal dit *une puce neuve, pas un module* avec les premiers octets lus. Une puce qui contient d'autres données, comme un texte écrit avec un téléphone, n'est pas prise pour une puce neuve : videz-la d'abord avec une application NFC.
 
+## Partir d'un original
+
+**Nouveau > À partir d'un original** ouvre dans le concepteur la disposition d'un module du fabricant : Pro Grand Clavier, Scaler, Matrix et Grand Fretboard (lues sur de vrais modules Pro), et Play Piano, Keys, Drum, Guitar et Audio (les fichiers de base officiels de J-Play). Modifiez-la ou gardez-la, puis **Écrire sur une puce...**. Servez-vous-en pour remettre un module sur une puce neuve quand sa propre puce ne marche plus. Les autres réglages d'un préréglage peuvent ensuite être envoyés au module avec **Envoyer vers le Joué**, comme pour n'importe quel module. Strips, Rounds, Bubbles, Synth, Area et Fretboard ne sont pas proposés : il n'y en a pas de vraie disposition pour partir.
+
+## La marque
+
+**Écrire sur une puce...** a une case, cochée par défaut : *Marquer la puce comme écrite par Joué Revival*. La marque est un octet de l'en-tête du module (le décalage 7, qui vaut zéro dans tous les modules lus jusqu'ici). Une puce marquée compte comme une copie faite par Revival : elle peut être effacée et réécrite, même si sa disposition est celle d'un fabricant. Une puce sans la marque n'est jamais effacée si sa disposition est celle d'un fabricant. La marque est nouvelle et n'a pas été essayée sur une carte : si la carte ou un autre éditeur ne l'accepte pas, décochez la case.
+
 ## Effacer une puce
 
 **Effacer une puce...** vide la puce d'un emplacement, **seulement si elle contient une disposition personnalisée**. La fenêtre le dit en rouge.
@@ -201,7 +209,8 @@ Les deux fenêtres (**Écrire sur une puce...** et **Effacer une puce...**) vous
 | Ce qui est dans l'emplacement | **Écrire sur une puce...** | **Effacer une puce...** | **Modifier** et **Envoyer vers le Joué** | **Restaurer** |
 |---|---|---|---|---|
 | Un **module du fabricant** (Pads, Grand Clavier, Scaler, Grand Fretboard, Play...) | Refusé : la carte signale un module, et la puce est lue d'abord (*contient une disposition du fabricant*). | Refusé (*contient une disposition du fabricant*). | Permis : seuls les réglages que vous avez changés sont écrits ; la disposition, le type et la couleur restent ; l'original est d'abord sauvegardé dans un fichier et le résultat est relu. | Réécrit la disposition sauvegardée. |
-| Une puce **écrite à partir d'une copie d'une disposition d'usine** | Refusé, comme ci-dessus. | Refusé : elle compte comme du fabricant. | Permis, comme ci-dessus. | Réécrit la disposition sauvegardée. |
+| Une puce **écrite à partir d'une copie d'une disposition d'usine, sans la marque** | Refusé, comme ci-dessus. | Refusé : elle compte comme du fabricant. | Permis, comme ci-dessus. | Réécrit la disposition sauvegardée. |
+| Une puce **écrite par Joué Revival, avec la marque** (même avec une disposition d'usine) | Refusé (*effacez-la d'abord*). | **Autorisé**, comme pour une puce personnalisée. | Autorisé : seuls les réglages changent. | Réécrit la disposition enregistrée. |
 | Une **puce personnalisée** (une disposition dessinée dans le concepteur) | Refusé (*contient déjà une disposition, effacez-la d'abord*). | **Permis** : avertissement en rouge, la puce est lue deux fois, son type doit être celui que la carte a annoncé. | **S'ouvre dans le concepteur de modules** (ses enregistrements ne sont pas ceux d'une disposition d'usine) : l'original est d'abord sauvegardé dans un fichier, et **Enregistrer** écrit un fichier `-edited.bin` à part ; pour mettre le résultat sur la puce, effacez-la puis écrivez-la. | Sans objet. |
 | Une puce avec une disposition d'un **type que le programme ne connaît pas** | Refusé. | Refusé : elle peut être du fabricant. | S'ouvre dans le concepteur de modules si sa disposition peut être lue ; sinon indisponible. | Sans objet. |
 | Une puce **vierge**, ou **neuve** (elle se lit comme un Pro Bubbles de version 0) | **Permis** : la puce est détectée, la carte donne les pleins pouvoirs, la disposition est écrite et relue. | Rien à faire : *déjà vierge*. | Rien à modifier. | Sans objet. |

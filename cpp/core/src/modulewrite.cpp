@@ -164,6 +164,8 @@ bool looksLikeNewTag(const Bytes& blob) {
 
 bool announcementMayBeNewTag(int type) { return type == 3; }
 
+bool hasRevivalMark(const Bytes& blob) { return blob.size() >= InstrumentHeader::Length && blob[7] == RevivalMark; }
+
 TagKind classifyTag(const Bytes& blob) {
     if (blob.size() < InstrumentHeader::Length || blob[0] == 0 || looksLikeNewTag(blob)) return TagKind::Empty;
     const ModuleBindings* bindings = moduleBindings(blob[0]);
@@ -173,7 +175,7 @@ TagKind classifyTag(const Bytes& blob) {
     } catch (const std::exception&) {
         return TagKind::Unknown;
     }
-    if (!bindings) return TagKind::Custom;
+    if (!bindings || hasRevivalMark(blob)) return TagKind::Custom;
     return structureMatches(*bindings, blob) ? TagKind::Manufacturer : TagKind::Custom;
 }
 
