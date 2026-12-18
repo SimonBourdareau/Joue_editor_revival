@@ -86,7 +86,7 @@ Le dossier de données est `%APPDATA%\JoueEditorNG` sous Windows, `~/Library/App
 |---|---|
 | `library.xml` | Votre bibliothèque. |
 | `backups/` | La bibliothèque précédente à chaque enregistrement. |
-| `module-backups/` | La disposition d'un module avant chaque envoi. |
+| `module-backups/` | La disposition d'un module avant chaque envoi ; `saved/` garde chaque module lu, une fois. |
 | `graphics.log` | Ce que le pilote graphique a indiqué au dernier démarrage. |
 | `ui.txt` | Les quelques choix gardés d'un démarrage à l'autre (Écouter le port Play, Toucher pour sélectionner, la langue, la fenêtre de bienvenue, la recherche de mises à jour et la date de la dernière). |
 

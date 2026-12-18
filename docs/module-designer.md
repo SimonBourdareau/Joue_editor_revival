@@ -34,7 +34,7 @@ The toolbar has two rows.
 
 | Button | What it does |
 |---|---|
-| **New** | An empty layout; a small menu asks for 1 slot (90 mm), 2 slots (180 mm) or 3 slots (270 mm), or lists **From an original**: the layout of a manufacturer's module to start from (see below). |
+| **New** | An empty layout; a small menu asks for 1 slot (90 mm), 2 slots (180 mm) or 3 slots (270 mm), or lists **From an original**, **From the instrument** and **From a saved module** (see below). |
 | **Undo**, **Redo** | Every change; also Ctrl+Z and Shift+Ctrl+Z on the surface. |
 | path field, **Open**, **Save** | Where the layout is kept, and the two buttons that read and write that file. |
 | **Print...** | A PDF at real size. |
@@ -188,6 +188,19 @@ The program refuses to write if the board reports a module in that slot, if the 
 ## Starting from an original
 
 **New > From an original** opens the layout of a manufacturer's module in the designer: Pro Grand Clavier, Scaler, Matrix and Grand Fretboard (read from real Pro modules), and Play Piano, Keys, Drum, Guitar and Audio (the official J-Play base files). Change it or keep it, then **Write to a tag...**. Use it to put a module back on a new tag when its own tag no longer works. The other settings of a preset can then be sent to the module with **Upload to Joué**, as for any module. Strips, Rounds, Bubbles, Synth, Area and Fretboard are not offered: there is no real layout of them to start from.
+
+## Moving a module to a new tag
+
+The program saves the layout of every module it reads, once, in `module-backups/saved` of the data folder. When a tag wears out:
+
+1. **New > From the instrument** (a module that still reads) or **New > From a saved module** (the last 15 saved).
+2. **Write to a tag...** on a blank tag, with the mark.
+
+Nothing is read or written on the tag while saving. If a module is announced but its layout gets no answer, the program asks the board to announce its modules again, once.
+
+## Sharing a module: .jouemod
+
+**Save as...** with a name ending in `.jouemod` makes one file with the layout, a few lines describing it and its print (PDF). **Open** reads it. The file is a zip; its `layout.bin` is the module blob. A manufacturer's layout is refused, so share your own designs only.
 
 ## The mark
 

@@ -891,4 +891,7 @@ static const char* const kFrench[] = {
     "The mark is one byte of the module header. If the board or another editor does not accept it, untick it.\tLa marque est un octet de l'en-tête du module. Si la carte ou un autre éditeur ne l'accepte pas, décochez-la.",
     "Slot %d holds a %s written by Joué Revival. It can be erased: the tag is read twice first.\tL'emplacement %d contient un %s écrit par Joué Revival. Il peut être effacé : la puce est d'abord lue deux fois.",
     "Slot %d holds a %s written by Joué Revival. It cannot be overwritten directly: erase it first with Erase a tag.\tL'emplacement %d contient un %s écrit par Joué Revival. Il ne peut pas être écrasé directement : effacez-le d'abord avec Effacer une puce.",
+    "From the instrument:	Depuis l'instrument :",
+    "From a saved module:	D'un module enregistré :",
+    "Not saved: this is a manufacturer's layout, which is not shared in a .jouemod file. Change the module (its type, its elements) first.	Non enregistré : c'est la disposition d'un fabricant, qui n'est pas partagée dans un fichier .jouemod. Modifiez d'abord le module (son type, ses éléments).",
     nullptr};

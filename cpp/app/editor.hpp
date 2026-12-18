@@ -4,6 +4,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <cstdint>
 #include <set>
 #include <string>
 #include <vector>
@@ -207,6 +208,9 @@ private:
     std::optional<LastUpload> lastUpload_;
     int uploadSlot_ = 0;
     std::string backupLayout(int slot, const joue::Bytes& blob);  // saves the layout as a file, returns its path or empty
+    void autoBackup();  // saves the layout of every module the live window shows, once
+    std::vector<std::pair<std::string, std::string>> savedModules();  // the layouts saved by autoBackup: a label and a path, newest first
+    std::set<std::uint64_t> backedUp_;
     void drawUploadPanel(joue::Node& module);
     void uploadPreset(joue::Node& module, int slot);
     void pushLinked(joue::Node& module, InstrumentLink& link, bool restore);

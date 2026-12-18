@@ -159,6 +159,7 @@ private:
     std::array<double, 3> nextTryMs_{};     // not before this time
     std::array<unsigned, 3> triedStamp_{};  // the insertion those counts are about
     std::array<unsigned, 3> blankStamp_{};  // the insertion of a slot that holds a new tag, which is not a module, has been looked at
+    std::array<int, 3> autoRescans_{};  // automatic rescans made for a slot since its layout was last read or its module taken off; worker thread only
     std::array<unsigned, 3> refusedStamp_{};  // the insertion of a slot for which no matching layout could be read has been logged
     void note(const std::string& text);
     std::shared_ptr<const Shown> shown_ = std::make_shared<const Shown>();  // replaced as a whole, so the window only copies a pointer

@@ -493,6 +493,7 @@ Editor::Editor(EditorOptions options) : options_(std::move(options)) {
         }
         return std::make_pair(false, joue::Bytes());
     };
+    designer_.savedModules = [this] { return savedModules(); };
     live_.onEdit = [this](int slot, const joue::Bytes& blob) { openModuleFromInstrument(slot, blob); };
     live_.mackieName = [this](const joue::Bytes& blob) { return mackiePresetFor(blob); };
     aboutPopup_ = options_.about;
@@ -1086,6 +1087,7 @@ void Editor::draw() {
     else if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z) && !ImGui::GetIO().WantTextInput) undo();
 
     drawMenuBar();
+    autoBackup();
 
     float footer = ImGui::GetFrameHeightWithSpacing();
     float uiScale = ImGui::GetFontSize() / 15.0f;
@@ -1171,6 +1173,44 @@ std::string Editor::backupLayout(int slot, const joue::Bytes& blob) {
     std::ofstream out(path, std::ios::binary);
     out.write(reinterpret_cast<const char*>(blob.data()), static_cast<std::streamsize>(blob.size()));
     return out ? path : std::string();
+}
+
+// Every module the live window shows is saved once as a file (module-backups/saved), so that a worn tag can be written again to a new one.
+void Editor::autoBackup() {
+    for (const LiveView::LiveModule& m : live_.modules()) {
+        if (m.raw.size() < joue::InstrumentHeader::Length) continue;
+        std::uint64_t hash = 1469598103934665603ull;
+        for (std::uint8_t b : m.raw) hash = (hash ^ b) * 1099511628211ull;
+        if (!backedUp_.insert(hash).second) continue;
+        fs::path directory = fs::path(options_.dataDir) / "module-backups" / "saved";
+        std::error_code ignored;
+        fs::create_directories(directory, ignored);
+        std::string name = joue::moduleName(m.raw[0]);
+        for (char& c : name) {
+            if (c == ' ') c = '_';
+        }
+        char digits[24];
+        std::snprintf(digits, sizeof digits, "%08x", static_cast<unsigned>(hash & 0xFFFFFFFFu));
+        fs::path path = directory / (name + "-" + digits + ".bin");
+        if (fs::exists(path, ignored)) continue;
+        std::ofstream out(path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(m.raw.data()), static_cast<std::streamsize>(m.raw.size()));
+    }
+}
+
+std::vector<std::pair<std::string, std::string>> Editor::savedModules() {
+    std::vector<std::pair<fs::file_time_type, fs::path>> files;
+    std::error_code ignored;
+    for (const fs::directory_entry& entry : fs::directory_iterator(fs::path(options_.dataDir) / "module-backups" / "saved", ignored)) {
+        if (entry.path().extension() == ".bin") files.emplace_back(entry.last_write_time(ignored), entry.path());
+    }
+    std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& file : files) {
+        if (out.size() >= 15) break;
+        out.emplace_back(file.second.stem().string(), file.second.string());
+    }
+    return out;
 }
 
 // The module in a slot becomes a library module that looks like the factory preset of its type, filled with what the module holds.

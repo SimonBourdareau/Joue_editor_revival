@@ -34,7 +34,7 @@ La barre d'outils a deux rangées.
 
 | Bouton | Ce qu'il fait |
 |---|---|
-| **Nouveau** | Une disposition vide ; un petit menu demande 1 emplacement (90 mm), 2 emplacements (180 mm) ou 3 emplacements (270 mm), ou liste **À partir d'un original** : la disposition d'un module du fabricant pour commencer (voir plus bas). |
+| **Nouveau** | Une disposition vide ; un petit menu demande 1 emplacement (90 mm), 2 emplacements (180 mm) ou 3 emplacements (270 mm), ou liste **À partir d'un original**, **Depuis l'instrument** et **D'un module enregistré** (voir plus bas). |
 | **Annuler**, **Rétablir** | Chaque modification ; aussi Ctrl+Z et Maj+Ctrl+Z sur la surface. |
 | champ du chemin, **Ouvrir**, **Enregistrer** | Où la disposition est gardée, et les deux boutons qui lisent et écrivent ce fichier. |
 | **Imprimer...** | Un PDF à la taille réelle. |
@@ -188,6 +188,19 @@ Le programme refuse d'écrire si la carte signale un module dans cet emplacement
 ## Partir d'un original
 
 **Nouveau > À partir d'un original** ouvre dans le concepteur la disposition d'un module du fabricant : Pro Grand Clavier, Scaler, Matrix et Grand Fretboard (lues sur de vrais modules Pro), et Play Piano, Keys, Drum, Guitar et Audio (les fichiers de base officiels de J-Play). Modifiez-la ou gardez-la, puis **Écrire sur une puce...**. Servez-vous-en pour remettre un module sur une puce neuve quand sa propre puce ne marche plus. Les autres réglages d'un préréglage peuvent ensuite être envoyés au module avec **Envoyer vers le Joué**, comme pour n'importe quel module. Strips, Rounds, Bubbles, Synth, Area et Fretboard ne sont pas proposés : il n'y en a pas de vraie disposition pour partir.
+
+## Remettre un module sur une nouvelle puce
+
+Le programme enregistre une fois la disposition de chaque module qu'il lit, dans `module-backups/saved` du dossier de données. Quand une puce est usée :
+
+1. **Nouveau > Depuis l'instrument** (un module encore lisible) ou **Nouveau > D'un module enregistré** (les 15 derniers).
+2. **Écrire sur une puce...** sur une puce vierge, avec la marque.
+
+Rien n'est lu ni écrit sur la puce pendant l'enregistrement. Si un module est annoncé mais que sa disposition ne répond pas, le programme demande une fois à la carte d'annoncer de nouveau ses modules.
+
+## Partager un module : .jouemod
+
+**Enregistrer sous...** avec un nom en `.jouemod` fait un seul fichier avec la disposition, quelques lignes de description et son impression (PDF). **Ouvrir** le lit. C'est un zip ; son `layout.bin` est le blob du module. La disposition d'un fabricant est refusée : ne partagez que vos propres créations.
 
 ## La marque
 

@@ -28,6 +28,7 @@ public:
     std::function<void(int, const joue::Bytes&)> writeTag;
     std::function<void(int)> eraseTag;
     std::function<std::pair<bool, joue::Bytes>(int)> slotModule;
+    std::function<std::vector<std::pair<std::string, std::string>>()> savedModules;  // the layouts saved by the program: a label and a file, newest first
 
     void newDesign(int slots);
     void newFromOriginal(int index);
@@ -62,6 +63,8 @@ private:
     void drawOutcome(const std::string& english);
     std::vector<std::size_t> pickedIndices() const;
     bool savePdf(const std::string& path);
+    std::string layoutPdf() const;
+    bool saveBundle(const std::string& path);
     void drawCanvas();
     void drawInspector();
     void select(int index) { pickOnly(index); }

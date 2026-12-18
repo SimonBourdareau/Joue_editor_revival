@@ -86,7 +86,7 @@ The data folder is `%APPDATA%\JoueEditorNG` on Windows, `~/Library/Application S
 |---|---|
 | `library.xml` | Your library. |
 | `backups/` | The previous library at every save. |
-| `module-backups/` | The layout of a module before every upload. |
+| `module-backups/` | The layout of a module before every upload; `saved/` holds each module read, once. |
 | `graphics.log` | What the graphics driver reported at the last start. |
 | `ui.txt` | The few choices kept between starts (Listen to the Play port, Touch to select, the language, the welcome window, the update check and when it last ran). |
 

@@ -596,6 +596,7 @@ void LiveView::scanOnce(bool urgent) {
             if (!announced.present(slot)) {
                 blobs_[i].clear();
                 blankStamp_[i] = 0;
+                autoRescans_[i] = 0;
                 continue;
             }
             if (!joue::moduleTypeMayAnswerFrom(announced.event(slot).type, joue::moduleSlots(announced.event(slot).type), slot)) {
@@ -637,6 +638,7 @@ void LiveView::scanOnce(bool urgent) {
                             if (joue::blobFitsAnnouncement(*blob, event)) {
                                 blobs_[i] = *blob;
                                 blobStamp_[i] = announced.stamp(slot);
+                                autoRescans_[i] = 0;
                                 note("slot " + std::to_string(slot) + ": layout read, " + joue::moduleName(event.type) + ", " + std::to_string(blob->size()) + " bytes" + (joue::announcementMayBeNewTag(event.type) ? " (announced as a Bubbles: a module with a layout)" : ""));
                             } else {
                                 reason = "a read gave a " + joue::moduleName((*blob)[0]) + " but the board announced a " + joue::moduleName(event.type);
@@ -650,6 +652,12 @@ void LiveView::scanOnce(bool urgent) {
                         ++readTries_[i];
                         nextTryMs_[i] = nowMs() + joue::readRetryDelayMs(readTries_[i], timedOut);
                         unreadReason_[i] = reason;
+                        if (timedOut && autoRescans_[i] == 0) {
+                            autoRescans_[i] = 1;
+                            note("slot " + std::to_string(slot) + ": no answer to the read; asking the board to announce its modules again (once)");
+                            rescanNow_ = true;
+                            wake_.notify_all();
+                        }
                         if (readTries_[i] < joue::ReadTriesBeforeGivingUp && !timedOut) retrySoon = true;
                         else if (readTries_[i] == joue::ReadTriesBeforeGivingUp && refusedStamp_[i] != announced.stamp(slot)) {
                             refusedStamp_[i] = announced.stamp(slot);

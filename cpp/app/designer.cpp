@@ -16,6 +16,7 @@
 #include "imgui.h"
 #include "imgui_stdlib.h"
 #include "blobdraw.hpp"
+#include "joue/bundle.hpp"
 #include "joue/moduleart.hpp"
 #include "joue/printout.hpp"
 #include "joue/i18n.hpp"
@@ -145,6 +146,7 @@ bool Designer::openFile(const std::string& path) {
     }
     joue::Bytes bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     try {
+        if (joue::looksLikeBundle(bytes)) bytes = joue::readBundle(bytes).layout;
         design_ = joue::Design::fromBytes(bytes);
     } catch (const std::exception& e) {
         status_ = std::string("Not a module blob: ") + e.what();
@@ -185,6 +187,7 @@ bool Designer::saveFile(const std::string& path) {
             return false;
         }
     }
+    if (std::filesystem::path(path).extension() == ".jouemod") return saveBundle(path);
     std::ofstream out(path, std::ios::binary);
     joue::Bytes bytes = design_.toBytes();
     out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
@@ -239,6 +242,30 @@ void Designer::drawToolbar() {
             const joue::OriginalLayout& original = originals[static_cast<std::size_t>(i)];
             if (ImGui::Selectable(original.name.c_str())) newFromOriginal(i);
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(original.source.c_str()));
+        }
+        if (slotModule) {
+            std::vector<joue::Bytes> seen;
+            for (int slot = 1; slot <= 3; ++slot) {
+                std::pair<bool, joue::Bytes> found = slotModule(slot);
+                if (!found.first || found.second.empty() || std::find(seen.begin(), seen.end(), found.second) != seen.end()) continue;
+                if (seen.empty()) {
+                    ImGui::Separator();
+                    ImGui::TextDisabled("%s", tr("From the instrument:"));
+                }
+                seen.push_back(found.second);
+                std::string label = joue::moduleName(found.second[0]) + " (" + std::string(tr("slot")) + " " + std::to_string(slot) + ")";
+                if (ImGui::Selectable(label.c_str())) openBlob(found.second, "", "the module in slot " + std::to_string(slot));
+            }
+        }
+        if (savedModules) {
+            std::vector<std::pair<std::string, std::string>> saved = savedModules();
+            if (!saved.empty()) {
+                ImGui::Separator();
+                ImGui::TextDisabled("%s", tr("From a saved module:"));
+                for (const auto& entry : saved) {
+                    if (ImGui::Selectable(entry.first.c_str()) && openFile(entry.second)) path_.clear();
+                }
+            }
         }
         ImGui::EndPopup();
     }
@@ -762,7 +789,7 @@ void Designer::drawCanvas() {
     }
 }
 
-bool Designer::savePdf(const std::string& path) {
+std::string Designer::layoutPdf() const {
     joue::PrintOptions options;
     options.letter = printLetter_;
     options.labels = printLabels_;
@@ -770,14 +797,44 @@ bool Designer::savePdf(const std::string& path) {
     options.marks = printMarks_;
     options.mirror = joue::MirrorPictures;
     options.title = std::filesystem::path(path_).filename().string();
+    return joue::designToPdf(design_, options);
+}
+
+bool Designer::savePdf(const std::string& path) {
     std::ofstream out(path, std::ios::binary);
     if (!out) {
         printStatus_ = "The file " + path + " cannot be written.";
         return false;
     }
-    out << joue::designToPdf(design_, options);
+    out << layoutPdf();
     out.close();
     printStatus_ = "Saved " + path;
+    return true;
+}
+
+// A .jouemod file: the layout, a few lines about it and its print, in one file to share. A manufacturer's layout is not put in one.
+bool Designer::saveBundle(const std::string& path) {
+    joue::Bytes bytes = design_.toBytes();
+    if (joue::isManufacturerLayout(bytes)) {
+        status_ = "Not saved: this is a manufacturer's layout, which is not shared in a .jouemod file. Change the module (its type, its elements) first.";
+        return false;
+    }
+    joue::ModuleBundle bundle;
+    bundle.layout = bytes;
+    bundle.layout.resize(std::max<std::size_t>(bundle.layout.size(), joue::InstrumentHeader::Length));
+    if (bundle.layout.size() > 7 && bundle.layout[7] == joue::RevivalMark) bundle.layout[7] = 0;
+    bundle.info = "name: " + std::filesystem::path(path).stem().string() + "\ntype: " + joue::moduleName(bytes[0]) + "\nslots: " + std::to_string(design_.slots()) + "\nsize: " + std::to_string(bytes.size()) + " bytes\nmade with: Joue Revival " + JOUE_VERSION + "\n";
+    bundle.pdf = layoutPdf();
+    joue::Bytes file = joue::writeBundle(bundle);
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
+    if (!out) {
+        status_ = "Cannot write " + path;
+        return false;
+    }
+    path_ = path;
+    dirty_ = false;
+    status_ = "Saved " + path;
     return true;
 }
 
