@@ -7,7 +7,7 @@ Joué Revival can make the instrument a control surface for a DAW that speaks **
 1. In the library open the folder **Mackie presets** (below the Play factory presets), select *Mackie Control: <your module>*, put the module on the instrument and press **Upload to Joué...**. The presets are locked; **Duplicate** makes an editable copy.
 2. The program then switches Mackie Control on, opens its window and opens the MIDI port **Joue Mackie**. By hand: **View > Mackie Control...**, then **Connect**.
 3. In the DAW add a Mackie Control controller and set both its MIDI input and its MIDI output to **Joue Mackie**. In Bitwig: **Settings > Controllers > Add controller > Mackie > Mackie Control**. Do this after step 2: the DAW lists the port only once it exists.
-4. The window shows what the module sends and what the DAW answers; lines in amber come from the DAW.
+4. The top line says whether the DAW is connected and whether a Mackie module is on the instrument. **Settings**, **Connection to the DAW**, **Try a command on the DAW** and **Message log** fold; the connection opens by itself while nothing is connected. In the log, lines in amber come from the DAW.
 
 **Ports.**
 
@@ -45,7 +45,7 @@ A module that runs one has a red **Mackie Control preset** label next to **Edit*
 | Bubble | left and right: pan of the selected track; up and down: previous and next bank of tracks |
 | Strip | jog wheel |
 
-The **selected track** is the last fader touched, or else the track the DAW has selected. A key has no motor, so a fader moved by the DAW can be somewhere else than the finger; the **fader mode** (**Fader mode:** in the window, or shift and key 16) says what to do: *absolute* goes where the finger is, *relative* starts from the DAW's value and follows the movement, *hybrid* waits until the finger reaches the DAW's value. The directions of the bubble, how far to push it and its repeat speed can be changed in the window. The Scaler's own **-** and **+** buttons shift the keys by an octave: the program copes, but better not press them.
+The **selected track** is the last fader touched, or else the track the DAW has selected. A key has no motor, so a fader moved by the DAW can be somewhere else than the finger; the **fader mode** (**Fader mode:** under **Settings** in the window, or shift and key 16) says what to do: *absolute* goes where the finger is, *relative* starts from the DAW's value and follows the movement, *hybrid* waits until the finger reaches the DAW's value. The directions of the bubble, how far to push it and its repeat speed can be changed in the window. The Scaler's own **-** and **+** buttons shift the keys by an octave: the program copes, but better not press them.
 
 ## The other modules
 
@@ -69,6 +69,6 @@ For them the window draws **the module itself**: each control shows what it does
 | A key of a keyboard does nothing | arm 1, arm 5 and select 1 are switched off |
 | Arm does nothing in the DAW | the track cannot be armed (a group, for instance) |
 
-To report a problem: **Copy the log** in the window, then **Help > Copy a bug report** and **Help > Report a bug...** (see the README).
+To report a problem: **Copy the log** under **Message log** in the window, then **Help > Copy a bug report** and **Help > Report a bug...** (see the README).
 
 Not done yet: a table to change what each control does, and tests with DAWs other than Bitwig.

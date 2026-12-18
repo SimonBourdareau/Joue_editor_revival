@@ -55,6 +55,7 @@ private:
     void restore(const Snapshot& snapshot);
     Snapshot snapshot() const;
     void drawToolbar();
+    void drawNewItems();
     void drawPrintWindow();
     void drawTagWindow();
     void drawEraseWindow();

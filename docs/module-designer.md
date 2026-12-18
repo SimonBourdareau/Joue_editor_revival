@@ -30,20 +30,15 @@ Open it with **File > Module designer...** (or **View > Module designer**), or s
 
 ## The window
 
-The toolbar has two rows.
+Two menus and one line of buttons.
 
-| Button | What it does |
+| Where | What |
 |---|---|
-| **New** | An empty layout; a small menu asks for 1 slot (90 mm), 2 slots (180 mm) or 3 slots (270 mm), or lists **From an original**, **From the instrument** and **From a saved module** (see below). |
-| **Undo**, **Redo** | Every change; also Ctrl+Z and Shift+Ctrl+Z on the surface. |
-| path field, **Open**, **Save** | Where the layout is kept, and the two buttons that read and write that file. |
-| **Print...** | A PDF at real size. |
-| **Send to module** | Not available: a layout is put on the instrument with the three buttons below. |
-| **Play on the device (temporary)...** | Tries the layout on the instrument now, with no tag. |
-| **Write to a tag...** | Writes it to a blank NTAG216. |
-| **Erase a tag...** | Blanks a tag that holds a custom layout. |
+| **File** | **New** (an empty layout of 1, 2 or 3 slots, or **From an original**, **From the instrument**, **From a saved module**: see below), **Open...**, **Save**, **Save as...**, **Print...** (a PDF at real size), and a field to type a file path. |
+| **Device** | **Play on the device (temporary)...** (tries the layout now, with no tag), **Write to a tag...** (a blank NTAG216), **Erase a tag...** (a tag that holds a custom layout). They need the **Live instrument** panel open and the Joué connected. **Send to module** is not available. |
+| **Undo**, **Redo** | Every change; also Ctrl+Z and Shift+Ctrl+Z on the surface. The file name and the last message follow. |
 
-The last three need the **Live instrument** panel open and the Joué connected; otherwise they are grey.
+The right panel is in sections that fold: **Tools** and **Selected element** are open, **Module**, **Generate**, **Arrange**, **Script** and **Check** are closed. **Check** opens by itself when the layout has an error. In **Module**, **Revision** and **Tag position** are under **Advanced**.
 
 ## The surface
 

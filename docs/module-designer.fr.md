@@ -30,20 +30,15 @@ Ouvrez-le avec **Fichier > Concepteur de modules...** (ou **Affichage > Concepte
 
 ## La fenêtre
 
-La barre d'outils a deux rangées.
+Deux menus et une ligne de boutons.
 
-| Bouton | Ce qu'il fait |
+| Où | Quoi |
 |---|---|
-| **Nouveau** | Une disposition vide ; un petit menu demande 1 emplacement (90 mm), 2 emplacements (180 mm) ou 3 emplacements (270 mm), ou liste **À partir d'un original**, **Depuis l'instrument** et **D'un module enregistré** (voir plus bas). |
-| **Annuler**, **Rétablir** | Chaque modification ; aussi Ctrl+Z et Maj+Ctrl+Z sur la surface. |
-| champ du chemin, **Ouvrir**, **Enregistrer** | Où la disposition est gardée, et les deux boutons qui lisent et écrivent ce fichier. |
-| **Imprimer...** | Un PDF à la taille réelle. |
-| **Envoyer au module** | Indisponible : une disposition se met sur l'instrument avec les trois boutons suivants. |
-| **Jouer sur l'appareil (temporaire)...** | Essaie la disposition sur l'instrument tout de suite, sans puce. |
-| **Écrire sur une puce...** | L'écrit sur une puce NTAG216 vierge. |
-| **Effacer une puce...** | Vide une puce qui contient une disposition personnalisée. |
+| **Fichier** | **Nouveau** (une disposition vide de 1, 2 ou 3 emplacements, ou **À partir d'un original**, **Depuis l'instrument**, **D'un module enregistré** : voir plus bas), **Ouvrir...**, **Enregistrer**, **Enregistrer sous...**, **Imprimer...** (un PDF à la taille réelle), et un champ pour taper un chemin. |
+| **Appareil** | **Jouer sur l'appareil (temporaire)...** (essaie la disposition tout de suite, sans puce), **Écrire sur une puce...** (une NTAG216 vierge), **Effacer une puce...** (une puce qui contient une disposition personnalisée). Ils demandent le panneau **Instrument en direct** ouvert et le Joué connecté. **Envoyer au module** est indisponible. |
+| **Annuler**, **Rétablir** | Chaque modification ; aussi Ctrl+Z et Maj+Ctrl+Z sur la surface. Suivent le nom du fichier et le dernier message. |
 
-Les trois derniers demandent que le panneau **Instrument en direct** soit ouvert et le Joué connecté ; sinon ils sont grisés.
+Le panneau de droite est en sections qui se replient : **Outils** et **Élément sélectionné** sont ouvertes, **Module**, **Générer**, **Organiser**, **Script** et **Vérification** sont fermées. **Vérification** s'ouvre seule quand la disposition a une erreur. Dans **Module**, **Révision** et **Position de la puce** sont sous **Avancé**.
 
 ## La surface
 

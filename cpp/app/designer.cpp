@@ -5,6 +5,7 @@
 #include "designer.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -208,7 +209,7 @@ void Designer::draw() {
     float scale = ImGui::GetFontSize() / 15.0f;
     ImGui::SetNextWindowSize(ImVec2(1180 * scale, 760 * scale), ImGuiCond_FirstUseEver);
     std::string title = std::string(tr("Module designer")) + (dirty_ ? " *" : "") + "###designer";
-    if (!ImGui::Begin(title.c_str(), &open)) {
+    if (!ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_MenuBar)) {
         ImGui::End();
         return;
     }
@@ -226,50 +227,146 @@ void Designer::draw() {
     ImGui::End();
 }
 
+void Designer::drawNewItems() {
+    for (int slots = 1; slots <= 3; ++slots) {
+        char label[96];
+        std::snprintf(label, sizeof label, slots == 1 ? tr("%d slot (%d mm)") : tr("%d slots (%d mm)"), slots, slots * 90);
+        if (ImGui::MenuItem(label)) newDesign(slots);
+    }
+    ImGui::Separator();
+    ImGui::TextDisabled("%s", tr("From an original:"));
+    const std::vector<joue::OriginalLayout>& originals = joue::originalLayouts();
+    for (int i = 0; i < static_cast<int>(originals.size()); ++i) {
+        const joue::OriginalLayout& original = originals[static_cast<std::size_t>(i)];
+        if (ImGui::MenuItem(original.name.c_str())) newFromOriginal(i);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(original.source.c_str()));
+    }
+    if (slotModule) {
+        std::vector<joue::Bytes> seen;
+        for (int slot = 1; slot <= 3; ++slot) {
+            std::pair<bool, joue::Bytes> found = slotModule(slot);
+            if (!found.first || found.second.empty() || std::find(seen.begin(), seen.end(), found.second) != seen.end()) continue;
+            if (seen.empty()) {
+                ImGui::Separator();
+                ImGui::TextDisabled("%s", tr("From the instrument:"));
+            }
+            seen.push_back(found.second);
+            std::string label = joue::moduleName(found.second[0]) + " (" + std::string(tr("slot")) + " " + std::to_string(slot) + ")";
+            if (ImGui::MenuItem(label.c_str())) openBlob(found.second, "", "the module in slot " + std::to_string(slot));
+        }
+    }
+    if (savedModules) {
+        std::vector<std::pair<std::string, std::string>> saved = savedModules();
+        if (!saved.empty()) {
+            ImGui::Separator();
+            ImGui::TextDisabled("%s", tr("From a saved module:"));
+            for (const auto& entry : saved) {
+                if (ImGui::MenuItem(entry.first.c_str()) && openFile(entry.second)) path_.clear();
+            }
+        }
+    }
+}
+
 void Designer::drawToolbar() {
     float scale = ImGui::GetFontSize() / 15.0f;
-    if (ImGui::Button(tr("New"))) ImGui::OpenPopup("newdesign");
-    if (ImGui::BeginPopup("newdesign")) {
-        for (int slots = 1; slots <= 3; ++slots) {
-            char label[96];
-            std::snprintf(label, sizeof label, slots == 1 ? tr("%d slot (%d mm)") : tr("%d slots (%d mm)"), slots, slots * 90);
-            if (ImGui::Selectable(label)) newDesign(slots);
-        }
-        ImGui::Separator();
-        ImGui::TextDisabled("%s", tr("From an original:"));
-        const std::vector<joue::OriginalLayout>& originals = joue::originalLayouts();
-        for (int i = 0; i < static_cast<int>(originals.size()); ++i) {
-            const joue::OriginalLayout& original = originals[static_cast<std::size_t>(i)];
-            if (ImGui::Selectable(original.name.c_str())) newFromOriginal(i);
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(original.source.c_str()));
-        }
-        if (slotModule) {
-            std::vector<joue::Bytes> seen;
-            for (int slot = 1; slot <= 3; ++slot) {
-                std::pair<bool, joue::Bytes> found = slotModule(slot);
-                if (!found.first || found.second.empty() || std::find(seen.begin(), seen.end(), found.second) != seen.end()) continue;
-                if (seen.empty()) {
-                    ImGui::Separator();
-                    ImGui::TextDisabled("%s", tr("From the instrument:"));
-                }
-                seen.push_back(found.second);
-                std::string label = joue::moduleName(found.second[0]) + " (" + std::string(tr("slot")) + " " + std::to_string(slot) + ")";
-                if (ImGui::Selectable(label.c_str())) openBlob(found.second, "", "the module in slot " + std::to_string(slot));
+    const char* pending = nullptr;
+    bool can = canLoadTemporarily && canLoadTemporarily();
+    bool tagReady = canWriteTag && canWriteTag();
+    const char* deviceHint = nullptr;
+    if (!can && playBoard && playBoard()) deviceHint = tr("This board is a Joué Play: its modules can be read but not changed. A Joué Pro is needed to change them.");
+    else if (!can) deviceHint = tr("Needs the live instrument open and the Joue connected.");
+    if (ImGui::BeginMenuBar()) {
+        if (ImGui::BeginMenu(tr("File"))) {
+            if (ImGui::BeginMenu(tr("New"))) {
+                drawNewItems();
+                ImGui::EndMenu();
             }
+            if (chooseOpen && ImGui::MenuItem(tr("Open..."))) {
+                if (auto picked = chooseOpen()) openFile(*picked);
+            }
+            if (ImGui::MenuItem(tr("Save"), nullptr, false, !path_.empty())) saveFile(path_);
+            if (chooseSave && ImGui::MenuItem(tr("Save as..."))) {
+                if (auto picked = chooseSave()) saveFile(*picked);
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem(tr("Print..."))) pending = "print";
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Print the layout at real size: a PDF with the page in exact millimetres, to print at 100 %%."));
+            ImGui::Separator();
+            ImGui::TextDisabled("%s", tr("File path:"));
+            ImGui::SetNextItemWidth(330 * scale);
+            ImGui::InputText(tr("##path"), &path_);
+            if (ImGui::Button(tr("Open"))) {
+                openFile(path_);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(tr("Save"))) {
+                saveFile(path_);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndMenu();
         }
-        if (savedModules) {
-            std::vector<std::pair<std::string, std::string>> saved = savedModules();
-            if (!saved.empty()) {
+        if (ImGui::BeginMenu(tr("Device"))) {
+            if (ImGui::MenuItem(tr("Play on the device (temporary)..."), nullptr, false, can)) pending = "temporary";
+            if (ImGui::MenuItem(tr("Write to a tag..."), nullptr, false, tagReady)) pending = "write";
+            if (ImGui::MenuItem(tr("Erase a tag..."), nullptr, false, tagReady)) pending = "erase";
+            ImGui::MenuItem(tr("Send to module"), nullptr, false, false);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("%s", tr("Sending from the designer is not in this version: use Edit on a module in the live window.\nThe file is a module blob, the data a module's tag holds."));
+            }
+            if (deviceHint) {
                 ImGui::Separator();
-                ImGui::TextDisabled("%s", tr("From a saved module:"));
-                for (const auto& entry : saved) {
-                    if (ImGui::Selectable(entry.first.c_str()) && openFile(entry.second)) path_.clear();
-                }
+                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300 * scale);
+                ImGui::TextDisabled("%s", deviceHint);
+                ImGui::PopTextWrapPos();
             }
+            ImGui::EndMenu();
         }
+        ImGui::EndMenuBar();
+    }
+    if (pending) {
+        if (std::strcmp(pending, "print") == 0) {
+            std::filesystem::path pdf(path_);
+            pdf.replace_extension(".pdf");
+            printPath_ = pdf.string();
+            printStatus_.clear();
+            ImGui::OpenPopup(tr("Print at real size##printdesign"));
+        } else if (std::strcmp(pending, "temporary") == 0) {
+            ImGui::OpenPopup(tr("Play on the device (temporary)##temporaryload"));
+        } else if (std::strcmp(pending, "write") == 0) {
+            tagConfirmed_ = false;
+            ImGui::OpenPopup(tr("Write the layout to a blank tag##writetag"));
+        } else {
+            eraseConfirmed_ = false;
+            ImGui::OpenPopup(tr("Erase a tag##erasetag"));
+        }
+    }
+    drawPrintWindow();
+    drawTagWindow();
+    drawEraseWindow();
+    if (ImGui::BeginPopupModal(tr("Play on the device (temporary)##temporaryload"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted(tr("Sends this layout to the Joué as a temporary module."));
+        ImGui::BulletText("%s", tr("Nothing is written to a module."));
+        ImGui::BulletText("%s", tr("It goes to slot 1 after power-up."));
+        ImGui::BulletText("%s", tr("Lost at a reset, or when a module is inserted or removed."));
+        ImGui::Spacing();
+        bool bad = false;
+        for (const std::string& line : design_.problems()) bad = bad || line.rfind("Error", 0) == 0;
+        ImGui::BeginDisabled(bad);
+        if (ImGui::Button(tr("Send"))) {
+            if (loadTemporarily) loadTemporarily(design_.toBytes());
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        if (bad) {
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("The layout has an error (see Check)."));
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("Cancel"))) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
-    ImGui::SameLine();
+
     ImGui::BeginDisabled(undo_.empty());
     if (ImGui::Button(tr("Undo"))) undo();
     ImGui::EndDisabled();
@@ -280,92 +377,17 @@ void Designer::drawToolbar() {
     ImGui::SameLine();
     ImGui::TextDisabled("%s", "|");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(330 * scale);
-    ImGui::InputText(tr("##path"), &path_);
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Open"))) openFile(path_);
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Save"))) saveFile(path_);
-    if (chooseOpen) {
+    std::string name = path_.empty() ? std::string(tr("(not saved)")) : std::filesystem::path(path_).filename().string();
+    ImGui::TextUnformatted(name.c_str());
+    if (!path_.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", path_.c_str());
+    std::string line = status_.empty() ? std::string() : joue::i18n::message(status_);
+    std::string device = loadStatus ? loadStatus() : std::string();
+    if (can && !device.empty()) line += (line.empty() ? "" : "   ·   ") + joue::i18n::message(device);
+    if (!line.empty()) {
         ImGui::SameLine();
-        if (ImGui::Button(tr("Browse..."))) {
-            if (auto picked = chooseOpen()) openFile(*picked);
-        }
+        ImGui::TextDisabled("%s", line.c_str());
+        if (ImGui::IsItemHovered() && ImGui::CalcTextSize(line.c_str()).x > ImGui::GetContentRegionAvail().x) ImGui::SetTooltip("%s", line.c_str());
     }
-    if (chooseSave) {
-        ImGui::SameLine();
-        if (ImGui::Button(tr("Save as..."))) {
-            if (auto picked = chooseSave()) saveFile(*picked);
-        }
-    }
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Print..."))) {
-        std::filesystem::path pdf(path_);
-        pdf.replace_extension(".pdf");
-        printPath_ = pdf.string();
-        printStatus_.clear();
-        ImGui::OpenPopup(tr("Print at real size##printdesign"));
-    }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Print the layout at real size: a PDF with the page in exact millimetres, to print at 100 %%."));
-    drawPrintWindow();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(true);
-    ImGui::Button(tr("Send to module"));
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("%s", tr("Sending from the designer is not in this version: use Edit on a module in the live window.\nThe file is a module blob, the data a module's tag holds."));
-    }
-    {
-        // a virtual module: the layout goes to the board as a temporary one, with nothing on the device
-        bool can = canLoadTemporarily && canLoadTemporarily();
-        ImGui::BeginDisabled(!can);
-        if (ImGui::Button(tr("Play on the device (temporary)..."))) ImGui::OpenPopup(tr("Play on the device (temporary)##temporaryload"));
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        {
-            bool tagReady = canWriteTag && canWriteTag();
-            ImGui::BeginDisabled(!tagReady);
-            if (ImGui::Button(tr("Write to a tag..."))) {
-                tagConfirmed_ = false;
-                ImGui::OpenPopup(tr("Write the layout to a blank tag##writetag"));
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(tr("Erase a tag..."))) {
-                eraseConfirmed_ = false;
-                ImGui::OpenPopup(tr("Erase a tag##erasetag"));
-            }
-            ImGui::EndDisabled();
-            drawTagWindow();
-            drawEraseWindow();
-        }
-        ImGui::SameLine();
-        if (!can && playBoard && playBoard()) ImGui::TextDisabled("%s", tr("This board is a Joué Play: its modules can be read but not changed. A Joué Pro is needed to change them."));
-        else if (!can) ImGui::TextDisabled("%s", tr("Needs the live instrument open and the Joue connected."));
-        else if (loadStatus && !loadStatus().empty()) ImGui::TextDisabled("%s", joue::i18n::message(loadStatus()).c_str());
-        if (ImGui::BeginPopupModal(tr("Play on the device (temporary)##temporaryload"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::TextUnformatted(tr("Sends this layout to the Joué as a temporary module."));
-            ImGui::BulletText("%s", tr("Nothing is written to a module."));
-            ImGui::BulletText("%s", tr("It goes to slot 1 after power-up."));
-            ImGui::BulletText("%s", tr("Lost at a reset, or when a module is inserted or removed."));
-            ImGui::Spacing();
-            bool bad = false;
-            for (const std::string& line : design_.problems()) bad = bad || line.rfind("Error", 0) == 0;
-            ImGui::BeginDisabled(bad);
-            if (ImGui::Button(tr("Send"))) {
-                if (loadTemporarily) loadTemporarily(design_.toBytes());
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::EndDisabled();
-            if (bad) {
-                ImGui::SameLine();
-                ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("The layout has an error (see Check)."));
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(tr("Cancel"))) ImGui::CloseCurrentPopup();
-            ImGui::EndPopup();
-        }
-    }
-    if (!status_.empty()) ImGui::TextDisabled("%s", joue::i18n::message(status_).c_str());
 }
 
 void Designer::drawCanvas() {
@@ -851,7 +873,6 @@ void Designer::drawArrange() {
     float scale = ImGui::GetFontSize() / 15.0f;
     const bool mirror = joue::MirrorPictures;
     std::vector<std::size_t> picked = pickedIndices();
-    ImGui::SeparatorText(tr("Arrange"));
     if (ImGui::Button(tr("Select all"))) {
         clearPicks();
         for (std::size_t i = 0; i < design_.count(); ++i) {
@@ -1097,509 +1118,520 @@ void Designer::drawInspector() {
     float scale = ImGui::GetFontSize() / 15.0f;
     joue::InstrumentHeader& header = design_.blob().header;
 
-    ImGui::SeparatorText(tr("Tools"));
-    const float toolsLimit = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-    for (int t = 0; t < 7; ++t) {
-        if (t) {
-            float width = ImGui::CalcTextSize(tr(ToolNames[t])).x + ImGui::GetStyle().FramePadding.x * 2.0f;
-            if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= toolsLimit) ImGui::SameLine();
-        }
-        bool active = tool_ == t;
-        if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.06f, 0.45f, 0.65f, 1.0f));
-        if (ImGui::Button(tr(ToolNames[t]))) tool_ = t;
-        if (active) ImGui::PopStyleColor();
-    }
-    if (tool_ == 0) {
-        ImGui::TextDisabled("%s", tr("Click picks. Drag moves."));
-        if (ImGui::TreeNode(tr("Mouse and keys"))) {
-            ImGui::TextDisabled("%s", tr("Drag on an empty place picks what the rectangle covers."));
-            ImGui::TextDisabled("%s", tr("Ctrl-click adds or removes a pick."));
-            ImGui::TextDisabled("%s", tr("Ctrl-drag moves everything picked."));
-            ImGui::TextDisabled("%s", tr("Shift-drag resizes: grab the side or corner of the element, or of the picked group."));
-            ImGui::TextDisabled("%s", tr("Shift-drag from the middle onto another and let go: swap."));
-            ImGui::TextDisabled("%s", tr("Alt-drag draws a new element."));
-            ImGui::TextDisabled("%s", tr("Delete, Ctrl+D, Ctrl+C / V, arrows, Ctrl+A, Esc."));
-            ImGui::TreePop();
-        }
-    } else {
-        ImGui::TextDisabled("%s", tr("Drag on the surface to draw it."));
-    }
-    ImGui::SetNextItemWidth(70 * scale);
-    if (ImGui::BeginCombo(tr("Snap"), (std::to_string(snap_) + " mm").c_str())) {
-        for (int s : {1, 2, 5, 10}) if (ImGui::Selectable((std::to_string(s) + " mm").c_str(), snap_ == s)) snap_ = s;
-        ImGui::EndCombo();
-    }
-    ImGui::SameLine();
-    ImGui::Checkbox(tr("Grid"), &grid_);
-
-    ImGui::SeparatorText(tr("Module"));
-    int slots = design_.slots();
-    ImGui::SetNextItemWidth(70 * scale);
-    if (ImGui::InputInt(tr("Slots"), &slots, 1, 1)) {
-        pushUndo();
-        design_.setSlots(slots);
-    }
-    ImGui::SetNextItemWidth(190 * scale);
-    std::string typeText = joue::isCustomModuleType(header.type) ? std::string(tr("Custom")) + " (" + std::to_string(header.type) + ")" : joue::moduleName(header.type);
-    if (ImGui::BeginCombo(tr("Type"), typeText.c_str())) {
-        for (int t : KnownTypes) {
-            if (ImGui::Selectable(joue::moduleName(t).c_str(), header.type == t)) {
-                pushUndo();
-                header.type = static_cast<std::uint8_t>(t);
+    if (ImGui::CollapsingHeader(tr("Tools"), ImGuiTreeNodeFlags_DefaultOpen)) {
+        const float toolsLimit = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+        for (int t = 0; t < 7; ++t) {
+            if (t) {
+                float width = ImGui::CalcTextSize(tr(ToolNames[t])).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+                if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= toolsLimit) ImGui::SameLine();
             }
+            bool active = tool_ == t;
+            if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.06f, 0.45f, 0.65f, 1.0f));
+            if (ImGui::Button(tr(ToolNames[t]))) tool_ = t;
+            if (active) ImGui::PopStyleColor();
         }
-        if (ImGui::Selectable((std::string(tr("Custom")) + " (" + std::to_string(joue::CustomModuleType) + ")").c_str(), joue::isCustomModuleType(header.type))) {
-            pushUndo();
-            header.type = static_cast<std::uint8_t>(joue::CustomModuleType);
-        }
-        ImGui::EndCombo();
-    }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("A type of a manufacturer's module makes the other editors take your layout for that module (a Pro Area, for instance). Custom is a type that no module has: they show an unknown module. Untried on the instrument: if the board does not accept it, take a type from the list."));
-    ImGui::SetNextItemWidth(70 * scale);
-    int colorId = header.color;
-    if (ImGui::InputInt(tr("Colour"), &colorId, 1, 1)) {
-        colorId = std::max(1, std::min(19, colorId));
-        pushUndo();
-        header.color = static_cast<std::uint8_t>(colorId);
-    }
-    ImGui::SameLine();
-    joue::Rgb rgb = joue::moduleColor(header.color);
-    ImGui::ColorButton("##swatch", ImVec4(rgb.r / 255.0f, rgb.g / 255.0f, rgb.b / 255.0f, 1.0f), ImGuiColorEditFlags_NoTooltip, ImVec2(18 * scale, 18 * scale));
-    int revision = header.revision, byteSix = header.reserved0;
-    ImGui::SetNextItemWidth(70 * scale);
-    if (ImGui::InputInt(tr("Revision"), &revision, 0, 0)) header.revision = static_cast<std::uint8_t>(std::max(0, std::min(255, revision)));
-    if (ImGui::IsItemActivated()) pushUndo();
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(70 * scale);
-    if (ImGui::InputInt(tr("Tag position"), &byteSix, 0, 0)) header.reserved0 = static_cast<std::uint8_t>(std::max(0, std::min(3, byteSix)));
-    if (ImGui::IsItemActivated()) pushUndo();
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Where the tag sits in the module, counted from 1 at the left (0 counts as 1). The board says the slot in which it reads the tag, and the module starts at that slot minus this number plus one. The Pro modules have 1 (the Pads and the Grand Fretboard say 0, which counts the same), the Play modules 3."));
-    bool mpe = (header.options & 0x01) != 0;
-    if (ImGui::Checkbox(tr("MPE"), &mpe)) {
-        pushUndo();
-        header.options = static_cast<std::uint8_t>(mpe ? (header.options | 0x01) : (header.options & ~0x01));
-    }
-    ImGui::BeginDisabled(!mpe);
-    {
-        static const char* zones[3] = {"1-16", "1-8", "9-16"};
-        int zone = design_.mpeChannels();
-        ImGui::SetNextItemWidth(110 * scale);
-        if (ImGui::BeginCombo(tr("MPE Channels"), zones[zone])) {
-            for (int z = 0; z < 3; ++z) {
-                if (ImGui::Selectable(zones[z], zone == z)) {
-                    pushUndo();
-                    design_.setMpeChannels(z);
-                }
+        if (tool_ == 0) {
+            ImGui::TextDisabled("%s", tr("Click picks. Drag moves."));
+            if (ImGui::TreeNode(tr("Mouse and keys"))) {
+                ImGui::TextDisabled("%s", tr("Drag on an empty place picks what the rectangle covers."));
+                ImGui::TextDisabled("%s", tr("Ctrl-click adds or removes a pick."));
+                ImGui::TextDisabled("%s", tr("Ctrl-drag moves everything picked."));
+                ImGui::TextDisabled("%s", tr("Shift-drag resizes: grab the side or corner of the element, or of the picked group."));
+                ImGui::TextDisabled("%s", tr("Shift-drag from the middle onto another and let go: swap."));
+                ImGui::TextDisabled("%s", tr("Alt-drag draws a new element."));
+                ImGui::TextDisabled("%s", tr("Delete, Ctrl+D, Ctrl+C / V, arrows, Ctrl+A, Esc."));
+                ImGui::TreePop();
             }
-            ImGui::EndCombo();
-        }
-    }
-    ImGui::EndDisabled();
-    {
-        const char* names[3] = {tr("Low"), tr("High"), tr("Custom")};
-        joue::PressureRange all = design_.pressureRangeOfAll();
-        ImGui::SetNextItemWidth(110 * scale);
-        if (ImGui::BeginCombo(tr("Pressure range"), names[static_cast<int>(all)])) {
-            for (int r = 0; r < 2; ++r) {
-                if (ImGui::Selectable(names[r], static_cast<int>(all) == r)) {
-                    pushUndo();
-                    design_.setPressureRangeOfAll(static_cast<joue::PressureRange>(r));
-                }
-            }
-            ImGui::EndCombo();
-        }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Sets the pressure range of every pad, key, string and area."));
-    }
-    {
-        const char* names[3] = {tr("Off"), tr("Channel"), tr("Polyphonic")};
-        int type = static_cast<int>(design_.aftertouch());
-        ImGui::SetNextItemWidth(110 * scale);
-        if (ImGui::BeginCombo(tr("Aftertouch"), names[type])) {
-            for (int a = 0; a < 3; ++a) {
-                if (ImGui::Selectable(names[a], type == a)) {
-                    pushUndo();
-                    design_.setAftertouch(static_cast<joue::AftertouchType>(a));
-                    scriptLoaded_ = false;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Written in the start-up script, for the elements it names."));
-    }
-    {
-        bool vibrato = design_.vibrato();
-        if (ImGui::Checkbox(tr("Vibrato"), &vibrato)) {
-            pushUndo();
-            design_.setVibrato(vibrato);
-            scriptLoaded_ = false;
-        }
-        int value = design_.hasVibratoValue() ? design_.vibratoValue() : 1024;
-        ImGui::SetNextItemWidth(180 * scale);
-        if (ImGui::SliderInt(tr("Vibrato value"), &value, 0, 8192)) {
-            design_.setVibratoValue(value);
-            scriptLoaded_ = false;
-        }
-        if (ImGui::IsItemActivated()) pushUndo();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Written in the start-up script, with the target of the other vibrato command, or for every element."));
-    }
-    {
-        bool hasGlide = design_.hasGlide();
-        bool glissando = design_.glissando();
-        ImGui::BeginDisabled(!hasGlide);
-        if (ImGui::Checkbox(tr("Glissando"), &glissando)) {
-            pushUndo();
-            design_.setGlissando(glissando);
-            scriptLoaded_ = false;
-        }
-        static const int ranges[9] = {2, 3, 4, 5, 7, 12, 24, 48, 96};
-        int range = design_.glissandoRange();
-        std::string current = joue::i18n::text(std::to_string(range) + " semitones");
-        ImGui::SetNextItemWidth(150 * scale);
-        if (ImGui::BeginCombo(tr("Glissando range"), hasGlide ? current.c_str() : "")) {
-            for (int r : ranges) {
-                if (ImGui::Selectable(joue::i18n::text(std::to_string(r) + " semitones").c_str(), r == range)) {
-                    pushUndo();
-                    design_.setGlissandoRange(r);
-                }
-            }
-            ImGui::EndCombo();
-        }
-        ImGui::EndDisabled();
-        const float glideLimit = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-        if (ImGui::Button(hasGlide ? tr("Update the glissando keys") : tr("Add glissando"))) {
-            pushUndo();
-            design_.addGlide(range > 0 ? range : 24);
-            scriptLoaded_ = false;
-        }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Glissando needs a Glide element, which covers the pads and keys. Add glissando makes it; update it after adding keys."));
-        if (hasGlide) {
-            float width = ImGui::CalcTextSize(tr("Remove glissando")).x + ImGui::GetStyle().FramePadding.x * 2.0f;
-            if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= glideLimit) ImGui::SameLine();
-            if (ImGui::Button(tr("Remove glissando"))) {
-                pushUndo();
-                design_.removeGlide();
-                scriptLoaded_ = false;
-            }
-        }
-    }
-
-    ImGui::SeparatorText(tr("Generate"));
-    if (ImGui::Button(tr("Pad grid..."))) ImGui::OpenPopup("padgrid");
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Keyboard..."))) ImGui::OpenPopup("keyboard");
-    if (ImGui::Button(tr("Isomorphic grid..."))) ImGui::OpenPopup("isogrid");
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Fretboard..."))) ImGui::OpenPopup("fretboard");
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Mackie Control..."))) ImGui::OpenPopup("mackiecontrol");
-    if (ImGui::BeginPopup("mackiecontrol")) {
-        ImGui::TextUnformatted(tr("Pads for Mackie Control, on channel 1 and at full velocity, as the buttons of a Mackie surface are."));
-        const std::vector<joue::MackieLayout>& layouts = joue::mackieLayouts();
-        for (int l = 0; l < static_cast<int>(layouts.size()); ++l) {
-            if (ImGui::RadioButton(tr(layouts[static_cast<std::size_t>(l)].name), mackieLayout_ == l)) mackieLayout_ = l;
-        }
-        ImGui::TextDisabled("%s", tr("Faders are not made here: a strip of the designer sends a controller, and a Mackie fader is pitch bend. For faders use the Strips or Rounds preset."));
-        if (ImGui::Button(tr("Add"))) {
-            pushUndo();
-            design_.addMackieLayout({4, 4, design_.widthMm() - 8, joue::Design::HeightMm - 8}, mackieLayout_);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-    if (ImGui::BeginPopup("padgrid")) {
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Rows"), &gridRows_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Columns"), &gridColumns_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Gap (mm)"), &gridGap_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("First note"), &gridFirstNote_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Row step"), &gridRowStep_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &gridChannel_);
-        if (ImGui::Button(tr("Add"))) {
-            pushUndo();
-            design_.addPadGrid({4, 4, design_.widthMm() - 8, joue::Design::HeightMm - 8}, gridRows_, gridColumns_, gridGap_, gridFirstNote_, gridRowStep_, gridChannel_);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-    if (ImGui::BeginPopup("keyboard")) {
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("White keys"), &keyboardWhite_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("First note"), &keyboardFirst_);
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", joue::noteName(keyboardFirst_).c_str());
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &keyboardChannel_);
-        if (ImGui::Button(tr("Add"))) {
-            pushUndo();
-            design_.addKeyboard({2, 4, design_.widthMm() - 4, joue::Design::HeightMm - 8}, keyboardFirst_, keyboardWhite_, keyboardChannel_);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-
-    if (ImGui::BeginPopup("isogrid")) {
-        struct Preset { const char* name; int column, row; };
-        static const Preset presets[] = {{"Fourths (like a Linnstrument)", 1, 5}, {"Fifths", 1, 7}, {"Major thirds", 1, 4}, {"Minor thirds", 1, 3}, {"Sequential (a row after the other)", 1, 0}, {"Custom", 0, 0}};
-        ImGui::SetNextItemWidth(220 * scale);
-        if (ImGui::BeginCombo(tr("Layout"), tr(presets[isoPreset_].name))) {
-            for (int p = 0; p < 6; ++p) {
-                if (ImGui::Selectable(tr(presets[p].name), isoPreset_ == p)) {
-                    isoPreset_ = p;
-                    if (p < 5) {
-                        isoColumnInterval_ = presets[p].column;
-                        isoRowInterval_ = p == 4 ? isoColumns_ : presets[p].row;
-                    }
-                }
-            }
-            ImGui::EndCombo();
-        }
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Rows"), &isoRows_);
-        ImGui::SetNextItemWidth(90 * scale);
-        if (ImGui::InputInt(tr("Columns"), &isoColumns_) && isoPreset_ == 4) isoRowInterval_ = isoColumns_;
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Gap (mm)"), &isoGap_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("First note"), &isoFirstNote_);
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", joue::noteName(isoFirstNote_).c_str());
-        if (isoPreset_ == 5) {
-            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Along a row"), &isoColumnInterval_);
-            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Up a row"), &isoRowInterval_);
         } else {
-            ImGui::TextDisabled(tr("Along a row +%d, up a row +%d"), isoColumnInterval_, isoRowInterval_);
+            ImGui::TextDisabled("%s", tr("Drag on the surface to draw it."));
         }
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &isoChannel_);
-        ImGui::Checkbox(tr("Stagger the rows"), &isoStagger_);
-        if (ImGui::Button(tr("Add"))) {
-            pushUndo();
-            std::size_t before = design_.count();
-            design_.addIsomorphicGrid({4, 4, design_.widthMm() - 8, joue::Design::HeightMm - 8}, isoRows_, isoColumns_, isoGap_, isoFirstNote_, isoColumnInterval_, isoRowInterval_, isoChannel_, isoStagger_);
-            if (design_.count() == before) { status_ = "The pads would be too small."; undo_.pop_back(); }
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-    if (ImGui::BeginPopup("fretboard")) {
-        struct Tuning { const char* name; std::vector<int> notes; };
-        static const std::vector<Tuning> tunings = {{"Guitar (E A D G B E)", {40, 45, 50, 55, 59, 64}}, {"Bass, 4 strings (E A D G)", {28, 33, 38, 43}}, {"Violin (G D A E)", {55, 62, 69, 76}}, {"Fourths (as the Grand Fretboard)", {36, 41, 46, 51, 55, 60}}, {"Custom", {}}};
-        ImGui::SetNextItemWidth(240 * scale);
-        if (ImGui::BeginCombo(tr("Tuning"), tr(tunings[static_cast<std::size_t>(fretPreset_)].name))) {
-            for (int t = 0; t < static_cast<int>(tunings.size()); ++t) {
-                if (ImGui::Selectable(tr(tunings[static_cast<std::size_t>(t)].name), fretPreset_ == t)) fretPreset_ = t;
-            }
+        ImGui::SetNextItemWidth(70 * scale);
+        if (ImGui::BeginCombo(tr("Snap"), (std::to_string(snap_) + " mm").c_str())) {
+            for (int s : {1, 2, 5, 10}) if (ImGui::Selectable((std::to_string(s) + " mm").c_str(), snap_ == s)) snap_ = s;
             ImGui::EndCombo();
         }
-        std::vector<int> notes = tunings[static_cast<std::size_t>(fretPreset_)].notes;
-        if (notes.empty()) {
-            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Strings"), &fretStrings_);
-            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Lowest note"), &fretFirstNote_);
-            ImGui::SameLine();
-            ImGui::TextDisabled("%s", joue::noteName(fretFirstNote_).c_str());
-            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Between strings"), &fretInterval_);
-            for (int k = 0; k < std::max(1, std::min(12, fretStrings_)); ++k) notes.push_back(fretFirstNote_ + k * fretInterval_);
-        } else {
-            std::string line = tr("Open strings:");
-            for (int n : notes) line += " " + joue::noteName(n);
-            ImGui::TextDisabled("%s", line.c_str());
-        }
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Frets"), &fretFrets_);
-        ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &fretChannel_);
-        if (ImGui::Button(tr("Add"))) {
-            pushUndo();
-            std::size_t before = design_.count();
-            int right = design_.widthMm() - 26;
-            design_.addFretboard({3, 8, std::max(10, right - 3), 74}, notes, fretFrets_, 2, fretChannel_);
-            if (design_.count() == before) { status_ = "The strings would be too thin."; undo_.pop_back(); }
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
+        ImGui::SameLine();
+        ImGui::Checkbox(tr("Grid"), &grid_);
     }
-    drawArrange();
-    ImGui::SeparatorText(tr("Selected element"));
-    if (picked_.size() > 1) ImGui::TextDisabled(tr("%d elements are picked; what follows is the last one picked."), static_cast<int>(picked_.size()));
-    if (selected_ >= 0 && design_.hasBox(static_cast<std::size_t>(selected_))) {
-        std::size_t index = static_cast<std::size_t>(selected_);
-        joue::ElementHeader h = design_.header(index);
-        ImGui::Text(tr("%s %d (version %d)"), joue::i18n::text(joue::elementName(h.type)).c_str(), h.id, h.version);
-        Box b = design_.box(index);
-        int xywh[4] = {b.x, b.y, b.w, b.h};
-        const char* labels[4] = {tr("X"), tr("Y"), tr("Width"), tr("Height")};
-        bool moved = false;
-        for (int k = 0; k < 4; ++k) {
-            ImGui::SetNextItemWidth(70 * scale);
-            if (ImGui::InputInt(labels[k], &xywh[k], 0, 0)) moved = true;
-            if (ImGui::IsItemActivated()) pushUndo();
-            if (k % 2 == 0) ImGui::SameLine();
-        }
-        if (moved) design_.setBox(index, {xywh[0], xywh[1], xywh[2], xywh[3]});
-        int layer = h.layer, z = h.z, depth = h.depth, options = h.options;
-        bool changed = false;
-        ImGui::SetNextItemWidth(70 * scale); changed |= ImGui::InputInt(tr("Layer"), &layer, 0, 0); if (ImGui::IsItemActivated()) pushUndo(); ImGui::SameLine();
-        ImGui::SetNextItemWidth(70 * scale); changed |= ImGui::InputInt(tr("Z"), &z, 0, 0); if (ImGui::IsItemActivated()) pushUndo();
-        ImGui::SetNextItemWidth(70 * scale); changed |= ImGui::InputInt(tr("Depth"), &depth, 0, 0); if (ImGui::IsItemActivated()) pushUndo(); ImGui::SameLine();
-        ImGui::SetNextItemWidth(90 * scale); changed |= ImGui::InputInt(tr("Options"), &options, 0, 0, ImGuiInputTextFlags_CharsHexadecimal); if (ImGui::IsItemActivated()) pushUndo();
-        if (changed) {
-            h.layer = static_cast<std::uint8_t>(std::max(0, std::min(255, layer)));
-            h.z = static_cast<std::uint8_t>(std::max(0, std::min(255, z)));
-            h.depth = static_cast<std::uint8_t>(std::max(0, std::min(255, depth)));
-            h.options = static_cast<std::uint16_t>(std::max(0, std::min(65535, options)));
-            design_.setHeader(index, h);
-        }
-        if (design_.hasButton(index)) {
-            joue::ButtonSetting setting = design_.buttonSetting(index);
-            static const joue::ButtonAction actions[12] = {joue::ButtonAction::Vibrato, joue::ButtonAction::ChannelSelection, joue::ButtonAction::Sustain, joue::ButtonAction::Bending, joue::ButtonAction::YControl, joue::ButtonAction::AftertouchChannel, joue::ButtonAction::AftertouchPolyphonic, joue::ButtonAction::Glissando, joue::ButtonAction::Fretless, joue::ButtonAction::OctaveDown, joue::ButtonAction::OctaveUp, joue::ButtonAction::Custom};
-            const char* actionNames[12] = {tr("Vibrato on/off"), tr("Channel selection"), tr("Sustain on/off"), tr("Bending on/off"), tr("YControl on/off"), tr("Aftertouch on/off"), tr("Aftertouch on/off (polyphonic)"), tr("Glissando on/off"), tr("Fretless on/off"), tr("Octave down"), tr("Octave up"), tr("Custom command")};
-            int current = 11;
-            for (int a = 0; a < 12; ++a) {
-                if (actions[a] == setting.action) current = a;
-            }
-            ImGui::SetNextItemWidth(230 * scale);
-            if (ImGui::BeginCombo(tr("Action"), actionNames[current])) {
-                for (int a = 0; a < 12; ++a) {
-                    if (ImGui::Selectable(actionNames[a], a == current)) {
-                        pushUndo();
-                        joue::ButtonSetting next = setting;
-                        next.action = actions[a];
-                        if (next.action == joue::ButtonAction::Custom) next.command = design_.buttonCommand(index);
-                        design_.setButtonSetting(index, next);
-                    }
-                }
-                ImGui::EndCombo();
-            }
-            if (setting.action != joue::ButtonAction::Custom) {
-                char target[64];
-                std::snprintf(target, sizeof target, "%s", setting.target.c_str());
-                ImGui::SetNextItemWidth(110 * scale);
-                if (ImGui::InputText(tr("Target"), target, sizeof target)) {
-                    joue::ButtonSetting next = setting;
-                    next.target = target;
-                    design_.setButtonSetting(index, next);
-                }
+    if (ImGui::CollapsingHeader(tr("Selected element"), ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (picked_.size() > 1) ImGui::TextDisabled(tr("%d elements are picked; what follows is the last one picked."), static_cast<int>(picked_.size()));
+        if (selected_ >= 0 && design_.hasBox(static_cast<std::size_t>(selected_))) {
+            std::size_t index = static_cast<std::size_t>(selected_);
+            joue::ElementHeader h = design_.header(index);
+            ImGui::Text(tr("%s %d (version %d)"), joue::i18n::text(joue::elementName(h.type)).c_str(), h.id, h.version);
+            Box b = design_.box(index);
+            int xywh[4] = {b.x, b.y, b.w, b.h};
+            const char* labels[4] = {tr("X"), tr("Y"), tr("Width"), tr("Height")};
+            bool moved = false;
+            for (int k = 0; k < 4; ++k) {
+                ImGui::SetNextItemWidth(70 * scale);
+                if (ImGui::InputInt(labels[k], &xywh[k], 0, 0)) moved = true;
                 if (ImGui::IsItemActivated()) pushUndo();
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("*: every element. l3: the elements of layer 3. l{2,3}: layers 2 and 3. c6: the strings, c2: the pads, c5: the keys."));
-                if (setting.action == joue::ButtonAction::ChannelSelection) {
-                    int channel = setting.value;
-                    ImGui::SetNextItemWidth(90 * scale);
-                    if (ImGui::InputInt(tr("Channel"), &channel, 1, 4)) {
+                if (k % 2 == 0) ImGui::SameLine();
+            }
+            if (moved) design_.setBox(index, {xywh[0], xywh[1], xywh[2], xywh[3]});
+            int layer = h.layer, z = h.z, depth = h.depth, options = h.options;
+            bool changed = false;
+            ImGui::SetNextItemWidth(70 * scale); changed |= ImGui::InputInt(tr("Layer"), &layer, 0, 0); if (ImGui::IsItemActivated()) pushUndo(); ImGui::SameLine();
+            ImGui::SetNextItemWidth(70 * scale); changed |= ImGui::InputInt(tr("Z"), &z, 0, 0); if (ImGui::IsItemActivated()) pushUndo();
+            ImGui::SetNextItemWidth(70 * scale); changed |= ImGui::InputInt(tr("Depth"), &depth, 0, 0); if (ImGui::IsItemActivated()) pushUndo(); ImGui::SameLine();
+            ImGui::SetNextItemWidth(90 * scale); changed |= ImGui::InputInt(tr("Options"), &options, 0, 0, ImGuiInputTextFlags_CharsHexadecimal); if (ImGui::IsItemActivated()) pushUndo();
+            if (changed) {
+                h.layer = static_cast<std::uint8_t>(std::max(0, std::min(255, layer)));
+                h.z = static_cast<std::uint8_t>(std::max(0, std::min(255, z)));
+                h.depth = static_cast<std::uint8_t>(std::max(0, std::min(255, depth)));
+                h.options = static_cast<std::uint16_t>(std::max(0, std::min(65535, options)));
+                design_.setHeader(index, h);
+            }
+            if (design_.hasButton(index)) {
+                joue::ButtonSetting setting = design_.buttonSetting(index);
+                static const joue::ButtonAction actions[12] = {joue::ButtonAction::Vibrato, joue::ButtonAction::ChannelSelection, joue::ButtonAction::Sustain, joue::ButtonAction::Bending, joue::ButtonAction::YControl, joue::ButtonAction::AftertouchChannel, joue::ButtonAction::AftertouchPolyphonic, joue::ButtonAction::Glissando, joue::ButtonAction::Fretless, joue::ButtonAction::OctaveDown, joue::ButtonAction::OctaveUp, joue::ButtonAction::Custom};
+                const char* actionNames[12] = {tr("Vibrato on/off"), tr("Channel selection"), tr("Sustain on/off"), tr("Bending on/off"), tr("YControl on/off"), tr("Aftertouch on/off"), tr("Aftertouch on/off (polyphonic)"), tr("Glissando on/off"), tr("Fretless on/off"), tr("Octave down"), tr("Octave up"), tr("Custom command")};
+                int current = 11;
+                for (int a = 0; a < 12; ++a) {
+                    if (actions[a] == setting.action) current = a;
+                }
+                ImGui::SetNextItemWidth(230 * scale);
+                if (ImGui::BeginCombo(tr("Action"), actionNames[current])) {
+                    for (int a = 0; a < 12; ++a) {
+                        if (ImGui::Selectable(actionNames[a], a == current)) {
+                            pushUndo();
+                            joue::ButtonSetting next = setting;
+                            next.action = actions[a];
+                            if (next.action == joue::ButtonAction::Custom) next.command = design_.buttonCommand(index);
+                            design_.setButtonSetting(index, next);
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                if (setting.action != joue::ButtonAction::Custom) {
+                    char target[64];
+                    std::snprintf(target, sizeof target, "%s", setting.target.c_str());
+                    ImGui::SetNextItemWidth(110 * scale);
+                    if (ImGui::InputText(tr("Target"), target, sizeof target)) {
                         joue::ButtonSetting next = setting;
-                        next.value = std::max(1, std::min(16, channel));
+                        next.target = target;
                         design_.setButtonSetting(index, next);
                     }
                     if (ImGui::IsItemActivated()) pushUndo();
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("*: every element. l3: the elements of layer 3. l{2,3}: layers 2 and 3. c6: the strings, c2: the pads, c5: the keys."));
+                    if (setting.action == joue::ButtonAction::ChannelSelection) {
+                        int channel = setting.value;
+                        ImGui::SetNextItemWidth(90 * scale);
+                        if (ImGui::InputInt(tr("Channel"), &channel, 1, 4)) {
+                            joue::ButtonSetting next = setting;
+                            next.value = std::max(1, std::min(16, channel));
+                            design_.setButtonSetting(index, next);
+                        }
+                        if (ImGui::IsItemActivated()) pushUndo();
+                    }
+                } else {
+                    char command[256];
+                    std::snprintf(command, sizeof command, "%s", design_.buttonCommand(index).c_str());
+                    ImGui::SetNextItemWidth(230 * scale);
+                    if (ImGui::InputText(tr("Command"), command, sizeof command)) design_.setButtonCommand(index, command);
+                    if (ImGui::IsItemActivated()) pushUndo();
                 }
-            } else {
-                char command[256];
-                std::snprintf(command, sizeof command, "%s", design_.buttonCommand(index).c_str());
-                ImGui::SetNextItemWidth(230 * scale);
-                if (ImGui::InputText(tr("Command"), command, sizeof command)) design_.setButtonCommand(index, command);
-                if (ImGui::IsItemActivated()) pushUndo();
+                ImGui::TextDisabled("%s %s", tr("Command:"), design_.buttonCommand(index).c_str());
             }
-            ImGui::TextDisabled("%s %s", tr("Command:"), design_.buttonCommand(index).c_str());
+            if (design_.hasPressureRange(index)) {
+                const char* names[3] = {tr("Low"), tr("High"), tr("Custom")};
+                joue::PressureRange range = design_.pressureRange(index);
+                ImGui::SetNextItemWidth(110 * scale);
+                if (ImGui::BeginCombo(tr("Pressure range"), names[static_cast<int>(range)])) {
+                    for (int r = 0; r < 2; ++r) {
+                        if (ImGui::Selectable(names[r], static_cast<int>(range) == r)) {
+                            pushUndo();
+                            design_.setPressureRange(index, static_cast<joue::PressureRange>(r));
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+            const bool yControlShown = design_.hasYControl(index);
+            if (yControlShown) {
+                joue::YControl y = design_.yControl(index);
+                bool edited = ImGui::Checkbox(tr("Y Control"), &y.enabled);
+                if (y.enabled) {
+                    ImGui::SetNextItemWidth(90 * scale);
+                    edited |= ImGui::InputInt(tr("CC number"), &y.cc, 1, 10);
+                    ImGui::SetNextItemWidth(60 * scale);
+                    edited |= ImGui::InputInt("##ylow", &y.low, 0, 0);
+                    ImGui::SameLine();
+                    ImGui::SetNextItemWidth(60 * scale);
+                    edited |= ImGui::InputInt(tr("Range"), &y.high, 0, 0);
+                    const char* directions[2] = {tr("Natural"), tr("Inverted")};
+                    ImGui::SetNextItemWidth(110 * scale);
+                    if (ImGui::BeginCombo(tr("Direction"), directions[y.inverted ? 1 : 0])) {
+                        for (int d = 0; d < 2; ++d) {
+                            if (ImGui::Selectable(directions[d], (d == 1) == y.inverted)) {
+                                y.inverted = d == 1;
+                                edited = true;
+                            }
+                        }
+                        ImGui::EndCombo();
+                    }
+                    const char* modes[2] = {tr("Absolute"), tr("Relative")};
+                    ImGui::SetNextItemWidth(110 * scale);
+                    if (ImGui::BeginCombo(tr("Mode"), modes[y.relative ? 1 : 0])) {
+                        for (int m = 0; m < 2; ++m) {
+                            if (ImGui::Selectable(modes[m], (m == 1) == y.relative)) {
+                                y.relative = m == 1;
+                                edited = true;
+                            }
+                        }
+                        ImGui::EndCombo();
+                    }
+                }
+                if (edited) {
+                    pushUndo();
+                    design_.setYControl(index, y);
+                }
+            }
+            for (const joue::FieldSpec& f : joue::bodyFields(h.type, h.version)) {
+                if (yControlShown && (std::string(f.name) == "Y min" || std::string(f.name) == "Y max" || std::string(f.name) == "Y control (CC)")) continue;
+                int value = design_.field(index, f);
+                ImGui::SetNextItemWidth(90 * scale);
+                if (ImGui::InputInt(joue::i18n::text(f.name).c_str(), &value, 1, 10)) design_.setField(index, f, value);
+                if (ImGui::IsItemActivated()) pushUndo();
+                if (std::string(f.name) == "Note" || std::string(f.name) == "Note ") {
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("%s", joue::noteName(value).c_str());
+                }
+            }
+            if (joue::bodyFields(h.type, h.version).empty() && !design_.hasButton(index)) ImGui::TextDisabled("%s", tr("The fields of this record are kept as they are."));
+            if (ImGui::Button(tr("Duplicate"))) {
+                pushUndo();
+                std::size_t copy = design_.duplicate(index);
+                if (copy < design_.count()) select(static_cast<int>(copy));
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(tr("Delete"))) {
+                pushUndo();
+                design_.remove(index);
+                clearPicks();
+                scriptLoaded_ = false;
+            }
+        } else {
+            ImGui::TextDisabled("%s", tr("Nothing selected."));
         }
-        if (design_.hasPressureRange(index)) {
-            const char* names[3] = {tr("Low"), tr("High"), tr("Custom")};
-            joue::PressureRange range = design_.pressureRange(index);
+    }
+    if (ImGui::CollapsingHeader(tr("Module"))) {
+        int slots = design_.slots();
+        ImGui::SetNextItemWidth(70 * scale);
+        if (ImGui::InputInt(tr("Slots"), &slots, 1, 1)) {
+            pushUndo();
+            design_.setSlots(slots);
+        }
+        ImGui::SetNextItemWidth(190 * scale);
+        std::string typeText = joue::isCustomModuleType(header.type) ? std::string(tr("Custom")) + " (" + std::to_string(header.type) + ")" : joue::moduleName(header.type);
+        if (ImGui::BeginCombo(tr("Type"), typeText.c_str())) {
+            for (int t : KnownTypes) {
+                if (ImGui::Selectable(joue::moduleName(t).c_str(), header.type == t)) {
+                    pushUndo();
+                    header.type = static_cast<std::uint8_t>(t);
+                }
+            }
+            if (ImGui::Selectable((std::string(tr("Custom")) + " (" + std::to_string(joue::CustomModuleType) + ")").c_str(), joue::isCustomModuleType(header.type))) {
+                pushUndo();
+                header.type = static_cast<std::uint8_t>(joue::CustomModuleType);
+            }
+            ImGui::EndCombo();
+        }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("A type of a manufacturer's module makes the other editors take your layout for that module (a Pro Area, for instance). Custom is a type that no module has: they show an unknown module. Untried on the instrument: if the board does not accept it, take a type from the list."));
+        ImGui::SetNextItemWidth(70 * scale);
+        int colorId = header.color;
+        if (ImGui::InputInt(tr("Colour"), &colorId, 1, 1)) {
+            colorId = std::max(1, std::min(19, colorId));
+            pushUndo();
+            header.color = static_cast<std::uint8_t>(colorId);
+        }
+        ImGui::SameLine();
+        joue::Rgb rgb = joue::moduleColor(header.color);
+        ImGui::ColorButton("##swatch", ImVec4(rgb.r / 255.0f, rgb.g / 255.0f, rgb.b / 255.0f, 1.0f), ImGuiColorEditFlags_NoTooltip, ImVec2(18 * scale, 18 * scale));
+        bool mpe = (header.options & 0x01) != 0;
+        if (ImGui::Checkbox(tr("MPE"), &mpe)) {
+            pushUndo();
+            header.options = static_cast<std::uint8_t>(mpe ? (header.options | 0x01) : (header.options & ~0x01));
+        }
+        ImGui::BeginDisabled(!mpe);
+        {
+            static const char* zones[3] = {"1-16", "1-8", "9-16"};
+            int zone = design_.mpeChannels();
             ImGui::SetNextItemWidth(110 * scale);
-            if (ImGui::BeginCombo(tr("Pressure range"), names[static_cast<int>(range)])) {
-                for (int r = 0; r < 2; ++r) {
-                    if (ImGui::Selectable(names[r], static_cast<int>(range) == r)) {
+            if (ImGui::BeginCombo(tr("MPE Channels"), zones[zone])) {
+                for (int z = 0; z < 3; ++z) {
+                    if (ImGui::Selectable(zones[z], zone == z)) {
                         pushUndo();
-                        design_.setPressureRange(index, static_cast<joue::PressureRange>(r));
+                        design_.setMpeChannels(z);
                     }
                 }
                 ImGui::EndCombo();
             }
         }
-        const bool yControlShown = design_.hasYControl(index);
-        if (yControlShown) {
-            joue::YControl y = design_.yControl(index);
-            bool edited = ImGui::Checkbox(tr("Y Control"), &y.enabled);
-            if (y.enabled) {
-                ImGui::SetNextItemWidth(90 * scale);
-                edited |= ImGui::InputInt(tr("CC number"), &y.cc, 1, 10);
-                ImGui::SetNextItemWidth(60 * scale);
-                edited |= ImGui::InputInt("##ylow", &y.low, 0, 0);
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(60 * scale);
-                edited |= ImGui::InputInt(tr("Range"), &y.high, 0, 0);
-                const char* directions[2] = {tr("Natural"), tr("Inverted")};
-                ImGui::SetNextItemWidth(110 * scale);
-                if (ImGui::BeginCombo(tr("Direction"), directions[y.inverted ? 1 : 0])) {
-                    for (int d = 0; d < 2; ++d) {
-                        if (ImGui::Selectable(directions[d], (d == 1) == y.inverted)) {
-                            y.inverted = d == 1;
-                            edited = true;
-                        }
+        ImGui::EndDisabled();
+        {
+            const char* names[3] = {tr("Low"), tr("High"), tr("Custom")};
+            joue::PressureRange all = design_.pressureRangeOfAll();
+            ImGui::SetNextItemWidth(110 * scale);
+            if (ImGui::BeginCombo(tr("Pressure range"), names[static_cast<int>(all)])) {
+                for (int r = 0; r < 2; ++r) {
+                    if (ImGui::Selectable(names[r], static_cast<int>(all) == r)) {
+                        pushUndo();
+                        design_.setPressureRangeOfAll(static_cast<joue::PressureRange>(r));
                     }
-                    ImGui::EndCombo();
                 }
-                const char* modes[2] = {tr("Absolute"), tr("Relative")};
-                ImGui::SetNextItemWidth(110 * scale);
-                if (ImGui::BeginCombo(tr("Mode"), modes[y.relative ? 1 : 0])) {
-                    for (int m = 0; m < 2; ++m) {
-                        if (ImGui::Selectable(modes[m], (m == 1) == y.relative)) {
-                            y.relative = m == 1;
-                            edited = true;
-                        }
-                    }
-                    ImGui::EndCombo();
-                }
+                ImGui::EndCombo();
             }
-            if (edited) {
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Sets the pressure range of every pad, key, string and area."));
+        }
+        {
+            const char* names[3] = {tr("Off"), tr("Channel"), tr("Polyphonic")};
+            int type = static_cast<int>(design_.aftertouch());
+            ImGui::SetNextItemWidth(110 * scale);
+            if (ImGui::BeginCombo(tr("Aftertouch"), names[type])) {
+                for (int a = 0; a < 3; ++a) {
+                    if (ImGui::Selectable(names[a], type == a)) {
+                        pushUndo();
+                        design_.setAftertouch(static_cast<joue::AftertouchType>(a));
+                        scriptLoaded_ = false;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Written in the start-up script, for the elements it names."));
+        }
+        {
+            bool vibrato = design_.vibrato();
+            if (ImGui::Checkbox(tr("Vibrato"), &vibrato)) {
                 pushUndo();
-                design_.setYControl(index, y);
+                design_.setVibrato(vibrato);
+                scriptLoaded_ = false;
+            }
+            if (vibrato) {
+                int value = design_.hasVibratoValue() ? design_.vibratoValue() : 1024;
+                ImGui::SetNextItemWidth(180 * scale);
+                if (ImGui::SliderInt(tr("Vibrato value"), &value, 0, 8192)) {
+                    design_.setVibratoValue(value);
+                    scriptLoaded_ = false;
+                }
+                if (ImGui::IsItemActivated()) pushUndo();
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Written in the start-up script, with the target of the other vibrato command, or for every element."));
             }
         }
-        for (const joue::FieldSpec& f : joue::bodyFields(h.type, h.version)) {
-            if (yControlShown && (std::string(f.name) == "Y min" || std::string(f.name) == "Y max" || std::string(f.name) == "Y control (CC)")) continue;
-            int value = design_.field(index, f);
-            ImGui::SetNextItemWidth(90 * scale);
-            if (ImGui::InputInt(joue::i18n::text(f.name).c_str(), &value, 1, 10)) design_.setField(index, f, value);
+        {
+            bool hasGlide = design_.hasGlide();
+            bool glissando = design_.glissando();
+            static const int ranges[9] = {2, 3, 4, 5, 7, 12, 24, 48, 96};
+            int range = design_.glissandoRange();
+            if (hasGlide) {
+                if (ImGui::Checkbox(tr("Glissando"), &glissando)) {
+                    pushUndo();
+                    design_.setGlissando(glissando);
+                    scriptLoaded_ = false;
+                }
+                std::string current = joue::i18n::text(std::to_string(range) + " semitones");
+                ImGui::SetNextItemWidth(150 * scale);
+                if (ImGui::BeginCombo(tr("Glissando range"), current.c_str())) {
+                    for (int r : ranges) {
+                        if (ImGui::Selectable(joue::i18n::text(std::to_string(r) + " semitones").c_str(), r == range)) {
+                            pushUndo();
+                            design_.setGlissandoRange(r);
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+            const float glideLimit = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+            if (ImGui::Button(hasGlide ? tr("Update the glissando keys") : tr("Add glissando"))) {
+                pushUndo();
+                design_.addGlide(range > 0 ? range : 24);
+                scriptLoaded_ = false;
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Glissando needs a Glide element, which covers the pads and keys. Add glissando makes it; update it after adding keys."));
+            if (hasGlide) {
+                float width = ImGui::CalcTextSize(tr("Remove glissando")).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+                if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= glideLimit) ImGui::SameLine();
+                if (ImGui::Button(tr("Remove glissando"))) {
+                    pushUndo();
+                    design_.removeGlide();
+                    scriptLoaded_ = false;
+                }
+            }
+        }
+        if (ImGui::TreeNode(tr("Advanced"))) {
+            int revision = header.revision, byteSix = header.reserved0;
+            ImGui::SetNextItemWidth(70 * scale);
+            if (ImGui::InputInt(tr("Revision"), &revision, 0, 0)) header.revision = static_cast<std::uint8_t>(std::max(0, std::min(255, revision)));
             if (ImGui::IsItemActivated()) pushUndo();
-            if (std::string(f.name) == "Note" || std::string(f.name) == "Note ") {
-                ImGui::SameLine();
-                ImGui::TextDisabled("%s", joue::noteName(value).c_str());
-            }
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(70 * scale);
+            if (ImGui::InputInt(tr("Tag position"), &byteSix, 0, 0)) header.reserved0 = static_cast<std::uint8_t>(std::max(0, std::min(3, byteSix)));
+            if (ImGui::IsItemActivated()) pushUndo();
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Where the tag sits in the module, counted from 1 at the left (0 counts as 1). The board says the slot in which it reads the tag, and the module starts at that slot minus this number plus one. The Pro modules have 1 (the Pads and the Grand Fretboard say 0, which counts the same), the Play modules 3."));
+            ImGui::TreePop();
         }
-        if (joue::bodyFields(h.type, h.version).empty() && !design_.hasButton(index)) ImGui::TextDisabled("%s", tr("The fields of this record are kept as they are."));
-        if (ImGui::Button(tr("Duplicate"))) {
-            pushUndo();
-            std::size_t copy = design_.duplicate(index);
-            if (copy < design_.count()) select(static_cast<int>(copy));
-        }
+    }
+    if (ImGui::CollapsingHeader(tr("Generate"))) {
+        if (ImGui::Button(tr("Pad grid..."))) ImGui::OpenPopup("padgrid");
         ImGui::SameLine();
-        if (ImGui::Button(tr("Delete"))) {
-            pushUndo();
-            design_.remove(index);
-            clearPicks();
-            scriptLoaded_ = false;
+        if (ImGui::Button(tr("Keyboard..."))) ImGui::OpenPopup("keyboard");
+        if (ImGui::Button(tr("Isomorphic grid..."))) ImGui::OpenPopup("isogrid");
+        ImGui::SameLine();
+        if (ImGui::Button(tr("Fretboard..."))) ImGui::OpenPopup("fretboard");
+        ImGui::SameLine();
+        if (ImGui::Button(tr("Mackie Control..."))) ImGui::OpenPopup("mackiecontrol");
+        if (ImGui::BeginPopup("mackiecontrol")) {
+            ImGui::TextUnformatted(tr("Pads for Mackie Control, on channel 1 and at full velocity, as the buttons of a Mackie surface are."));
+            const std::vector<joue::MackieLayout>& layouts = joue::mackieLayouts();
+            for (int l = 0; l < static_cast<int>(layouts.size()); ++l) {
+                if (ImGui::RadioButton(tr(layouts[static_cast<std::size_t>(l)].name), mackieLayout_ == l)) mackieLayout_ = l;
+            }
+            ImGui::TextDisabled("%s", tr("Faders are not made here: a strip of the designer sends a controller, and a Mackie fader is pitch bend. For faders use the Strips or Rounds preset."));
+            if (ImGui::Button(tr("Add"))) {
+                pushUndo();
+                design_.addMackieLayout({4, 4, design_.widthMm() - 8, joue::Design::HeightMm - 8}, mackieLayout_);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
         }
-    } else {
-        ImGui::TextDisabled("%s", tr("Nothing selected."));
-    }
+        if (ImGui::BeginPopup("padgrid")) {
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Rows"), &gridRows_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Columns"), &gridColumns_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Gap (mm)"), &gridGap_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("First note"), &gridFirstNote_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Row step"), &gridRowStep_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &gridChannel_);
+            if (ImGui::Button(tr("Add"))) {
+                pushUndo();
+                design_.addPadGrid({4, 4, design_.widthMm() - 8, joue::Design::HeightMm - 8}, gridRows_, gridColumns_, gridGap_, gridFirstNote_, gridRowStep_, gridChannel_);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        if (ImGui::BeginPopup("keyboard")) {
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("White keys"), &keyboardWhite_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("First note"), &keyboardFirst_);
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", joue::noteName(keyboardFirst_).c_str());
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &keyboardChannel_);
+            if (ImGui::Button(tr("Add"))) {
+                pushUndo();
+                design_.addKeyboard({2, 4, design_.widthMm() - 4, joue::Design::HeightMm - 8}, keyboardFirst_, keyboardWhite_, keyboardChannel_);
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
 
-    ImGui::SeparatorText(tr("Script"));
-    if (!scriptLoaded_) {
-        scriptText_ = design_.script();
-        scriptLoaded_ = true;
+        if (ImGui::BeginPopup("isogrid")) {
+            struct Preset { const char* name; int column, row; };
+            static const Preset presets[] = {{"Fourths (like a Linnstrument)", 1, 5}, {"Fifths", 1, 7}, {"Major thirds", 1, 4}, {"Minor thirds", 1, 3}, {"Sequential (a row after the other)", 1, 0}, {"Custom", 0, 0}};
+            ImGui::SetNextItemWidth(220 * scale);
+            if (ImGui::BeginCombo(tr("Layout"), tr(presets[isoPreset_].name))) {
+                for (int p = 0; p < 6; ++p) {
+                    if (ImGui::Selectable(tr(presets[p].name), isoPreset_ == p)) {
+                        isoPreset_ = p;
+                        if (p < 5) {
+                            isoColumnInterval_ = presets[p].column;
+                            isoRowInterval_ = p == 4 ? isoColumns_ : presets[p].row;
+                        }
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Rows"), &isoRows_);
+            ImGui::SetNextItemWidth(90 * scale);
+            if (ImGui::InputInt(tr("Columns"), &isoColumns_) && isoPreset_ == 4) isoRowInterval_ = isoColumns_;
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Gap (mm)"), &isoGap_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("First note"), &isoFirstNote_);
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", joue::noteName(isoFirstNote_).c_str());
+            if (isoPreset_ == 5) {
+                ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Along a row"), &isoColumnInterval_);
+                ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Up a row"), &isoRowInterval_);
+            } else {
+                ImGui::TextDisabled(tr("Along a row +%d, up a row +%d"), isoColumnInterval_, isoRowInterval_);
+            }
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &isoChannel_);
+            ImGui::Checkbox(tr("Stagger the rows"), &isoStagger_);
+            if (ImGui::Button(tr("Add"))) {
+                pushUndo();
+                std::size_t before = design_.count();
+                design_.addIsomorphicGrid({4, 4, design_.widthMm() - 8, joue::Design::HeightMm - 8}, isoRows_, isoColumns_, isoGap_, isoFirstNote_, isoColumnInterval_, isoRowInterval_, isoChannel_, isoStagger_);
+                if (design_.count() == before) { status_ = "The pads would be too small."; undo_.pop_back(); }
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        if (ImGui::BeginPopup("fretboard")) {
+            struct Tuning { const char* name; std::vector<int> notes; };
+            static const std::vector<Tuning> tunings = {{"Guitar (E A D G B E)", {40, 45, 50, 55, 59, 64}}, {"Bass, 4 strings (E A D G)", {28, 33, 38, 43}}, {"Violin (G D A E)", {55, 62, 69, 76}}, {"Fourths (as the Grand Fretboard)", {36, 41, 46, 51, 55, 60}}, {"Custom", {}}};
+            ImGui::SetNextItemWidth(240 * scale);
+            if (ImGui::BeginCombo(tr("Tuning"), tr(tunings[static_cast<std::size_t>(fretPreset_)].name))) {
+                for (int t = 0; t < static_cast<int>(tunings.size()); ++t) {
+                    if (ImGui::Selectable(tr(tunings[static_cast<std::size_t>(t)].name), fretPreset_ == t)) fretPreset_ = t;
+                }
+                ImGui::EndCombo();
+            }
+            std::vector<int> notes = tunings[static_cast<std::size_t>(fretPreset_)].notes;
+            if (notes.empty()) {
+                ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Strings"), &fretStrings_);
+                ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Lowest note"), &fretFirstNote_);
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", joue::noteName(fretFirstNote_).c_str());
+                ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Between strings"), &fretInterval_);
+                for (int k = 0; k < std::max(1, std::min(12, fretStrings_)); ++k) notes.push_back(fretFirstNote_ + k * fretInterval_);
+            } else {
+                std::string line = tr("Open strings:");
+                for (int n : notes) line += " " + joue::noteName(n);
+                ImGui::TextDisabled("%s", line.c_str());
+            }
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Frets"), &fretFrets_);
+            ImGui::SetNextItemWidth(90 * scale); ImGui::InputInt(tr("Channel"), &fretChannel_);
+            if (ImGui::Button(tr("Add"))) {
+                pushUndo();
+                std::size_t before = design_.count();
+                int right = design_.widthMm() - 26;
+                design_.addFretboard({3, 8, std::max(10, right - 3), 74}, notes, fretFrets_, 2, fretChannel_);
+                if (design_.count() == before) { status_ = "The strings would be too thin."; undo_.pop_back(); }
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
     }
-    bool hasScript = design_.hasScript();
-    if (ImGui::Checkbox(tr("Start-up script"), &hasScript)) {
-        pushUndo();
-        if (hasScript) design_.setScript(scriptText_); else design_.removeScript();
+    if (ImGui::CollapsingHeader(tr("Arrange"))) drawArrange();
+    if (ImGui::CollapsingHeader(tr("Script"))) {
+        if (!scriptLoaded_) {
+            scriptText_ = design_.script();
+            scriptLoaded_ = true;
+        }
+        bool hasScript = design_.hasScript();
+        if (ImGui::Checkbox(tr("Start-up script"), &hasScript)) {
+            pushUndo();
+            if (hasScript) design_.setScript(scriptText_); else design_.removeScript();
+        }
+        if (design_.hasScript()) {
+            if (ImGui::InputText(tr("##script"), &scriptText_)) design_.setScript(scriptText_);
+            if (ImGui::IsItemActivated()) pushUndo();
+            ImGui::TextDisabled("%s", tr("Official examples: *.5=1024;  l3.5=1024;l3.2=1;c14.4=0;"));
+        }
     }
-    if (design_.hasScript()) {
-        if (ImGui::InputText(tr("##script"), &scriptText_)) design_.setScript(scriptText_);
-        if (ImGui::IsItemActivated()) pushUndo();
-        ImGui::TextDisabled("%s", tr("Official examples: *.5=1024;  l3.5=1024;l3.2=1;c14.4=0;"));
-    }
-
-    ImGui::SeparatorText(tr("Check"));
-    joue::Bytes bytes = design_.toBytes();
-    ImGui::Text(tr("%zu elements, %zu bytes"), design_.count(), bytes.size());
-    for (const std::string& line : design_.problems()) {
-        bool error = line.rfind("Error", 0) == 0;
-        ImGui::PushStyleColor(ImGuiCol_Text, error ? ImVec4(1.0f, 0.45f, 0.4f, 1.0f) : ImVec4(0.95f, 0.8f, 0.4f, 1.0f));
-        ImGui::TextWrapped("%s", joue::i18n::message(line).c_str());
-        ImGui::PopStyleColor();
-    }
-    if (ImGui::TreeNode(tr("Decoded blob"))) {
-        for (const std::string& line : joue::describe(bytes)) ImGui::TextWrapped("%s", line.c_str());
-        ImGui::TreePop();
+    int errors = 0;
+    for (const std::string& line : design_.problems()) errors += line.rfind("Error", 0) == 0 ? 1 : 0;
+    std::string checkLabel = errors ? std::string(tr("Check")) + " (" + std::to_string(errors) + " " + tr(errors == 1 ? "error" : "errors") + ")###check" : std::string(tr("Check")) + "###check";
+    if (errors) ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+    if (ImGui::CollapsingHeader(checkLabel.c_str())) {
+        joue::Bytes bytes = design_.toBytes();
+        ImGui::Text(tr("%zu elements, %zu bytes"), design_.count(), bytes.size());
+        for (const std::string& line : design_.problems()) {
+            bool error = line.rfind("Error", 0) == 0;
+            ImGui::PushStyleColor(ImGuiCol_Text, error ? ImVec4(1.0f, 0.45f, 0.4f, 1.0f) : ImVec4(0.95f, 0.8f, 0.4f, 1.0f));
+            ImGui::TextWrapped("%s", joue::i18n::message(line).c_str());
+            ImGui::PopStyleColor();
+        }
+        if (ImGui::TreeNode(tr("Decoded blob"))) {
+            for (const std::string& line : joue::describe(bytes)) ImGui::TextWrapped("%s", line.c_str());
+            ImGui::TreePop();
+        }
     }
 }

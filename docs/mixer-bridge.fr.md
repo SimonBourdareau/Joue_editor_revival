@@ -7,7 +7,7 @@ Joué Revival peut faire de l'instrument une surface de contrôle pour un DAW qu
 1. Dans la bibliothèque, ouvrez le dossier **Mackie presets** (sous les préréglages d'usine Play), choisissez *Mackie Control: <votre module>*, posez le module sur l'instrument et appuyez sur **Envoyer vers le Joué...**. Les préréglages sont verrouillés ; **Dupliquer** en fait une copie modifiable.
 2. Le programme active alors Mackie Control, ouvre sa fenêtre et ouvre le port MIDI **Joue Mackie**. À la main : **Affichage > Mackie Control...**, puis **Connecter**.
 3. Dans le DAW, ajoutez un contrôleur Mackie Control et réglez son entrée et sa sortie MIDI sur **Joue Mackie**. Dans Bitwig : **Settings > Controllers > Add controller > Mackie > Mackie Control**. Faites-le après l'étape 2 : le DAW ne liste le port qu'une fois qu'il existe.
-4. La fenêtre montre ce que le module envoie et ce que répond le DAW ; les lignes en orange viennent du DAW.
+4. La ligne du haut dit si le DAW est connecté et si un module Mackie est sur l'instrument. **Réglages**, **Connexion au DAW**, **Essayer une commande sur le DAW** et **Journal des messages** se replient ; la connexion s'ouvre seule tant que rien n'est connecté. Dans le journal, les lignes en orange viennent du DAW.
 
 **Ports.**
 
@@ -45,7 +45,7 @@ Un module qui en utilise un porte une étiquette rouge **Préréglage Mackie Con
 | Bulle | gauche et droite : panoramique de la piste sélectionnée ; haut et bas : banque de pistes précédente et suivante |
 | Bande | molette de jog |
 
-La **piste sélectionnée** est le dernier fader touché, sinon la piste que le DAW a sélectionnée. Une touche n'a pas de moteur : un fader déplacé par le DAW peut être ailleurs que le doigt ; le **mode des faders** (**Mode des faders :** dans la fenêtre, ou maj et touche 16) dit quoi faire : *absolu* va là où est le doigt, *relatif* part de la valeur du DAW et suit le mouvement, *hybride* attend que le doigt atteigne la valeur du DAW. Les directions de la bulle, la distance à pousser et la vitesse de répétition se règlent dans la fenêtre. Les boutons **-** et **+** du Scaler décalent les touches d'une octave : le programme s'en accommode, mais mieux vaut ne pas les presser.
+La **piste sélectionnée** est le dernier fader touché, sinon la piste que le DAW a sélectionnée. Une touche n'a pas de moteur : un fader déplacé par le DAW peut être ailleurs que le doigt ; le **mode des faders** (**Mode des faders :** sous **Réglages** dans la fenêtre, ou maj et touche 16) dit quoi faire : *absolu* va là où est le doigt, *relatif* part de la valeur du DAW et suit le mouvement, *hybride* attend que le doigt atteigne la valeur du DAW. Les directions de la bulle, la distance à pousser et la vitesse de répétition se règlent dans la fenêtre. Les boutons **-** et **+** du Scaler décalent les touches d'une octave : le programme s'en accommode, mais mieux vaut ne pas les presser.
 
 ## Les autres modules
 
@@ -69,6 +69,6 @@ Pour eux, la fenêtre dessine **le module lui-même** : chaque commande montre c
 | Une touche d'un clavier ne fait rien | armement 1, armement 5 et sélection 1 sont désactivés |
 | L'armement ne fait rien dans le DAW | la piste ne peut pas être armée (un groupe, par exemple) |
 
-Pour signaler un problème : **Copier le journal** dans la fenêtre, puis **Aide > Copier un rapport de bogue** et **Aide > Signaler un bogue...** (voir le README).
+Pour signaler un problème : **Copier le journal** sous **Journal des messages** dans la fenêtre, puis **Aide > Copier un rapport de bogue** et **Aide > Signaler un bogue...** (voir le README).
 
 Pas encore fait : une table pour changer ce que fait chaque commande, et des essais avec d'autres DAW que Bitwig.

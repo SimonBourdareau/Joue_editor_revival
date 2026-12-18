@@ -2023,166 +2023,6 @@ void Editor::drawMixerScaler(const MixerBridge::View& view, float scale) {
     ImGui::Dummy(ImVec2(side, side));
     ImGui::SameLine();
     ImGui::BeginGroup();
-    bool changed = false;
-    {
-        int sideways = static_cast<int>(mixerOptions_.bubbleSideways);
-        const char* modes[5] = {tr("select the previous or next track"), tr("move one channel"), tr("move one bank"), tr("nothing"), tr("the pan of the selected track")};
-        ImGui::TextUnformatted(tr("Bubble, left and right:"));
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(260.0f * scale);
-        if (ImGui::BeginCombo("##bubblesideways", modes[sideways])) {
-            for (int m = 0; m < 5; ++m) {
-                if (ImGui::Selectable(modes[m], m == sideways)) {
-                    mixerOptions_.bubbleSideways = static_cast<joue::mixer::BubbleSideways>(m);
-                    changed = true;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        int vertical = static_cast<int>(mixerOptions_.bubbleVertical);
-        const char* verticals[4] = {tr("the cursor up and down"), tr("nothing"), tr("one bank (up: the previous)"), tr("one track (up: the previous)")};
-        ImGui::TextUnformatted(tr("Bubble, up and down:"));
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(260.0f * scale);
-        if (ImGui::BeginCombo("##bubblevertical", verticals[vertical])) {
-            for (int m = 0; m < 4; ++m) {
-                if (ImGui::Selectable(verticals[m], m == vertical)) {
-                    mixerOptions_.bubbleVertical = static_cast<joue::mixer::BubbleVertical>(m);
-                    changed = true;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        ImGui::SetNextItemWidth(180.0f * scale);
-        if (ImGui::SliderInt(tr("how far to push the bubble"), &mixerOptions_.deadZone, 10, 50)) changed = true;
-        const char* speeds[3] = {tr("slow"), tr("normal"), tr("fast")};
-        ImGui::TextUnformatted(tr("Bubble, repeat:"));
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(110.0f * scale);
-        if (ImGui::BeginCombo("##bubblespeed", speeds[mixerSpeed_])) {
-            for (int m = 0; m < 3; ++m) {
-                if (ImGui::Selectable(speeds[m], m == mixerSpeed_)) {
-                    mixerSpeed_ = m;
-                    applyMixerSpeed();
-                    changed = true;
-                }
-            }
-            ImGui::EndCombo();
-        }
-    }
-    ImGui::Text("%s: %s", tr("Strip"), view.snapshot.stripActive ? tr("moving the jog") : tr("idle"));
-    {
-        int faders = static_cast<int>(mixerOptions_.faders);
-        const char* counts[2] = {tr("8 faders (one Mackie unit)"), tr("16 faders (two Mackie units)")};
-        ImGui::TextUnformatted(tr("Faders:"));
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(260.0f * scale);
-        if (ImGui::BeginCombo("##faders", counts[faders])) {
-            for (int m = 0; m < 2; ++m) {
-                if (ImGui::Selectable(counts[m], m == faders)) {
-                    mixerOptions_.faders = static_cast<joue::mixer::Faders>(m);
-                    changed = true;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        if (mixerOptions_.faders == joue::mixer::Faders::Sixteen && ImGui::Checkbox(tr("The second unit holds the first eight tracks"), &mixerOptions_.extenderFirst)) changed = true;
-        if (mixerOptions_.faders == joue::mixer::Faders::Sixteen) {
-            bool swapped = view.pairsSwapped;
-            if (ImGui::Checkbox(tr("The DAW's main unit is on the second pair of ports"), &swapped)) {
-                mixer_.setPairsSwapped(swapped);
-                mixerSwapManual_ = true;
-                mixerSwapValue_ = swapped;
-                saveUiSettings();
-            }
-            auto who = [&](int id) {
-                if (id == 0) return std::string(tr("nothing yet"));
-                if (id == 0x14) return std::string(tr("the main unit"));
-                if (id == 0x15) return std::string(tr("the extender"));
-                char hex[16];
-                std::snprintf(hex, sizeof hex, "0x%02X", id);
-                return std::string(hex);
-            };
-            if (view.connected) ImGui::TextDisabled("%s: %s. %s: %s.", tr("First pair of ports, the DAW says"), who(view.deviceOnFirstPair).c_str(), tr("second pair"), who(view.deviceOnSecondPair).c_str());
-        }
-        if (ImGui::Checkbox(tr("Pass the module's messages through unchanged (for the Mackie presets of the other modules)"), &mixerOptions_.passThrough)) changed = true;
-    }
-    if (mixerOptions_.faders == joue::mixer::Faders::Eight) {
-        int layout = static_cast<int>(mixerOptions_.keyLayout);
-        const char* layouts[2] = {tr("functions (fine, shift, stop, rewind, solo, mute, arm...)"), tr("track selects and moving keys")};
-        ImGui::TextUnformatted(tr("The eight keys on the right:"));
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(380.0f * scale);
-        if (ImGui::BeginCombo("##keylayout", layouts[layout])) {
-            for (int m = 0; m < 2; ++m) {
-                if (ImGui::Selectable(layouts[m], m == layout)) {
-                    mixerOptions_.keyLayout = static_cast<joue::mixer::KeyLayout>(m);
-                    changed = true;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        int faderMode = static_cast<int>(view.snapshot.faderMode);
-        const char* modeNames[3] = {tr("absolute"), tr("relative"), tr("hybrid")};
-        ImGui::TextUnformatted(tr("Fader mode:"));
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(130.0f * scale);
-        if (ImGui::BeginCombo("##fadermode", modeNames[faderMode])) {
-            for (int m = 0; m < 3; ++m) {
-                if (ImGui::Selectable(modeNames[m], m == faderMode)) {
-                    mixer_.setFaderMode(static_cast<joue::mixer::FaderMode>(m));
-                    mixerMode_ = m;
-                    saveUiSettings();
-                }
-            }
-            ImGui::EndCombo();
-        }
-        if (faderMode != mixerMode_) {
-            mixerMode_ = faderMode;
-            saveUiSettings();
-        }
-        ImGui::TextDisabled("%s", tr("Absolute: the fader goes where the finger is. Relative: it starts from the DAW's value and follows the movement. Hybrid: it waits until the finger reaches the DAW's value."));
-        int finePercent = static_cast<int>(mixerOptions_.fineGain * 100.0 + 0.5);
-        ImGui::SetNextItemWidth(180.0f * scale);
-        if (ImGui::SliderInt(tr("how much a fader moves while fine is held (%)"), &finePercent, 5, 100)) {
-            mixerOptions_.fineGain = static_cast<double>(finePercent) / 100.0;
-            changed = true;
-        }
-        if (mixerOptions_.keyLayout == joue::mixer::KeyLayout::Selects) {
-            int keys = static_cast<int>(mixerOptions_.rightKeys);
-            const char* choices[2] = {tr("move the faders (- and +)"), tr("select tracks 7 and 8")};
-            ImGui::TextUnformatted(tr("The two keys on the right:"));
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(230.0f * scale);
-            if (ImGui::BeginCombo("##rightkeys", choices[keys])) {
-                for (int m = 0; m < 2; ++m) {
-                    if (ImGui::Selectable(choices[m], m == keys)) {
-                        mixerOptions_.rightKeys = static_cast<joue::mixer::RightKeys>(m);
-                        changed = true;
-                    }
-                }
-                ImGui::EndCombo();
-            }
-        }
-        int step = static_cast<int>(mixerOptions_.bankStep);
-        const char* steps[2] = {tr("move one track"), tr("move one bank")};
-        ImGui::TextUnformatted(tr("Moving the faders:"));
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(160.0f * scale);
-        if (ImGui::BeginCombo("##bankstep", steps[step])) {
-            for (int m = 0; m < 2; ++m) {
-                if (ImGui::Selectable(steps[m], m == step)) {
-                    mixerOptions_.bankStep = static_cast<joue::mixer::BankStep>(m);
-                    changed = true;
-                }
-            }
-            ImGui::EndCombo();
-        }
-    }
-    if (changed) {
-        mixer_.setOptions(mixerOptions_);
-        saveUiSettings();
-    }
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextWrapped("%s", tr("The two buttons on the right of the Scaler: play and record. Its - and + buttons change the octave: do not press them."));
     ImGui::PopStyleColor();
@@ -2203,6 +2043,169 @@ void Editor::drawMixerScaler(const MixerBridge::View& view, float scale) {
         if (!view.host.names[0].empty() && view.host.names[0] == view.extender.names[0] && view.host.names[1] == view.extender.names[1]) ImGui::TextColored(amber, "%s", tr("Both units show the same tracks: in the DAW the second unit must follow the first, not mirror it."));
     }
     ImGui::EndGroup();
+    bool changed = false;
+    if (ImGui::CollapsingHeader(tr("Settings"))) {
+        {
+            int sideways = static_cast<int>(mixerOptions_.bubbleSideways);
+            const char* modes[5] = {tr("select the previous or next track"), tr("move one channel"), tr("move one bank"), tr("nothing"), tr("the pan of the selected track")};
+            ImGui::TextUnformatted(tr("Bubble, left and right:"));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(260.0f * scale);
+            if (ImGui::BeginCombo("##bubblesideways", modes[sideways])) {
+                for (int m = 0; m < 5; ++m) {
+                    if (ImGui::Selectable(modes[m], m == sideways)) {
+                        mixerOptions_.bubbleSideways = static_cast<joue::mixer::BubbleSideways>(m);
+                        changed = true;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            int vertical = static_cast<int>(mixerOptions_.bubbleVertical);
+            const char* verticals[4] = {tr("the cursor up and down"), tr("nothing"), tr("one bank (up: the previous)"), tr("one track (up: the previous)")};
+            ImGui::TextUnformatted(tr("Bubble, up and down:"));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(260.0f * scale);
+            if (ImGui::BeginCombo("##bubblevertical", verticals[vertical])) {
+                for (int m = 0; m < 4; ++m) {
+                    if (ImGui::Selectable(verticals[m], m == vertical)) {
+                        mixerOptions_.bubbleVertical = static_cast<joue::mixer::BubbleVertical>(m);
+                        changed = true;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::SetNextItemWidth(180.0f * scale);
+            if (ImGui::SliderInt(tr("how far to push the bubble"), &mixerOptions_.deadZone, 10, 50)) changed = true;
+            const char* speeds[3] = {tr("slow"), tr("normal"), tr("fast")};
+            ImGui::TextUnformatted(tr("Bubble, repeat:"));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(110.0f * scale);
+            if (ImGui::BeginCombo("##bubblespeed", speeds[mixerSpeed_])) {
+                for (int m = 0; m < 3; ++m) {
+                    if (ImGui::Selectable(speeds[m], m == mixerSpeed_)) {
+                        mixerSpeed_ = m;
+                        applyMixerSpeed();
+                        changed = true;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        }
+        ImGui::Text("%s: %s", tr("Strip"), view.snapshot.stripActive ? tr("moving the jog") : tr("idle"));
+        {
+            int faders = static_cast<int>(mixerOptions_.faders);
+            const char* counts[2] = {tr("8 faders (one Mackie unit)"), tr("16 faders (two Mackie units)")};
+            ImGui::TextUnformatted(tr("Faders:"));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(260.0f * scale);
+            if (ImGui::BeginCombo("##faders", counts[faders])) {
+                for (int m = 0; m < 2; ++m) {
+                    if (ImGui::Selectable(counts[m], m == faders)) {
+                        mixerOptions_.faders = static_cast<joue::mixer::Faders>(m);
+                        changed = true;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            if (mixerOptions_.faders == joue::mixer::Faders::Sixteen && ImGui::Checkbox(tr("The second unit holds the first eight tracks"), &mixerOptions_.extenderFirst)) changed = true;
+            if (mixerOptions_.faders == joue::mixer::Faders::Sixteen) {
+                bool swapped = view.pairsSwapped;
+                if (ImGui::Checkbox(tr("The DAW's main unit is on the second pair of ports"), &swapped)) {
+                    mixer_.setPairsSwapped(swapped);
+                    mixerSwapManual_ = true;
+                    mixerSwapValue_ = swapped;
+                    saveUiSettings();
+                }
+                auto who = [&](int id) {
+                    if (id == 0) return std::string(tr("nothing yet"));
+                    if (id == 0x14) return std::string(tr("the main unit"));
+                    if (id == 0x15) return std::string(tr("the extender"));
+                    char hex[16];
+                    std::snprintf(hex, sizeof hex, "0x%02X", id);
+                    return std::string(hex);
+                };
+                if (view.connected) ImGui::TextDisabled("%s: %s. %s: %s.", tr("First pair of ports, the DAW says"), who(view.deviceOnFirstPair).c_str(), tr("second pair"), who(view.deviceOnSecondPair).c_str());
+            }
+            if (ImGui::Checkbox(tr("Pass the module's messages through unchanged (for the Mackie presets of the other modules)"), &mixerOptions_.passThrough)) changed = true;
+        }
+        if (mixerOptions_.faders == joue::mixer::Faders::Eight) {
+            int layout = static_cast<int>(mixerOptions_.keyLayout);
+            const char* layouts[2] = {tr("functions (fine, shift, stop, rewind, solo, mute, arm...)"), tr("track selects and moving keys")};
+            ImGui::TextUnformatted(tr("The eight keys on the right:"));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(380.0f * scale);
+            if (ImGui::BeginCombo("##keylayout", layouts[layout])) {
+                for (int m = 0; m < 2; ++m) {
+                    if (ImGui::Selectable(layouts[m], m == layout)) {
+                        mixerOptions_.keyLayout = static_cast<joue::mixer::KeyLayout>(m);
+                        changed = true;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            int faderMode = static_cast<int>(view.snapshot.faderMode);
+            const char* modeNames[3] = {tr("absolute"), tr("relative"), tr("hybrid")};
+            ImGui::TextUnformatted(tr("Fader mode:"));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(130.0f * scale);
+            if (ImGui::BeginCombo("##fadermode", modeNames[faderMode])) {
+                for (int m = 0; m < 3; ++m) {
+                    if (ImGui::Selectable(modeNames[m], m == faderMode)) {
+                        mixer_.setFaderMode(static_cast<joue::mixer::FaderMode>(m));
+                        mixerMode_ = m;
+                        saveUiSettings();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            if (faderMode != mixerMode_) {
+                mixerMode_ = faderMode;
+                saveUiSettings();
+            }
+            ImGui::TextDisabled("%s", tr("Absolute: the fader goes where the finger is. Relative: it starts from the DAW's value and follows the movement. Hybrid: it waits until the finger reaches the DAW's value."));
+            int finePercent = static_cast<int>(mixerOptions_.fineGain * 100.0 + 0.5);
+            ImGui::SetNextItemWidth(180.0f * scale);
+            if (ImGui::SliderInt(tr("how much a fader moves while fine is held (%)"), &finePercent, 5, 100)) {
+                mixerOptions_.fineGain = static_cast<double>(finePercent) / 100.0;
+                changed = true;
+            }
+            if (mixerOptions_.keyLayout == joue::mixer::KeyLayout::Selects) {
+                int keys = static_cast<int>(mixerOptions_.rightKeys);
+                const char* choices[2] = {tr("move the faders (- and +)"), tr("select tracks 7 and 8")};
+                ImGui::TextUnformatted(tr("The two keys on the right:"));
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(230.0f * scale);
+                if (ImGui::BeginCombo("##rightkeys", choices[keys])) {
+                    for (int m = 0; m < 2; ++m) {
+                        if (ImGui::Selectable(choices[m], m == keys)) {
+                            mixerOptions_.rightKeys = static_cast<joue::mixer::RightKeys>(m);
+                            changed = true;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+            }
+            int step = static_cast<int>(mixerOptions_.bankStep);
+            const char* steps[2] = {tr("move one track"), tr("move one bank")};
+            ImGui::TextUnformatted(tr("Moving the faders:"));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(160.0f * scale);
+            if (ImGui::BeginCombo("##bankstep", steps[step])) {
+                for (int m = 0; m < 2; ++m) {
+                    if (ImGui::Selectable(steps[m], m == step)) {
+                        mixerOptions_.bankStep = static_cast<joue::mixer::BankStep>(m);
+                        changed = true;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        }
+    }
+    if (changed) {
+        mixer_.setOptions(mixerOptions_);
+        saveUiSettings();
+    }
+
 }
 
 void Editor::drawMixerWindow() {
@@ -2251,142 +2254,150 @@ void Editor::drawMixerWindow() {
         return;
     }
     bool enabled = mixer_.enabled;
-    if (ImGui::Checkbox(tr("Translate"), &enabled)) mixer_.enabled = enabled;
-    if (!live_.listenToPlay) {
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(1.0f, 0.72f, 0.3f, 1.0f), "%s", tr("Needs View > Listen to the Play port (touches) switched on."));
-    }
-    ImGui::TextColored(mackieModule ? ImVec4(0.5f, 1.0f, 0.5f, 1.0f) : ImVec4(0.6f, 0.6f, 0.62f, 1.0f), "%s", mackieModule ? tr("A Mackie Control module is on the instrument.") : tr("No Mackie Control module on the instrument."));
-    if (ImGui::Checkbox(tr("Switch on by itself when a Mackie Control module is put on the instrument"), &mixerAuto_)) saveUiSettings();
-    ImGui::SameLine();
-    if (ImGui::Checkbox(tr("and open this window"), &mixerAutoOpen_)) saveUiSettings();
     MixerBridge::View view = mixer_.view();
-    ImGui::Separator();
-
-    std::vector<LiveView::MackieSurface> surfaces = live_.mackieSurfaces();
-    if (!mixerModule && !surfaces.empty()) drawMackieSurfaces(view, surfaces, scale);
-    else drawMixerScaler(view, scale);
-    ImGui::Separator();
-
-    ImGui::TextUnformatted(tr("Connection to the DAW"));
-    if (!mixerPortsRead_) refreshMixerPorts();
-    auto portCombo = [&](const char* label, bool sources, std::string& chosen) {
-        ImGui::SetNextItemWidth(380.0f * scale);
-        if (ImGui::BeginCombo(label, chosen.empty() ? tr("(none)") : chosen.c_str())) {
-            for (const joue::EndpointInfo& port : mixerPorts_) {
-                if (port.isSource != sources) continue;
-                if (ImGui::Selectable(port.displayName.c_str(), port.displayName == chosen)) {
-                    chosen = port.displayName;
-                    saveUiSettings();
-                }
-            }
-            ImGui::EndCombo();
-        }
-    };
-    ImGui::BeginDisabled(view.connected);
-    if (ImGui::RadioButton(tr("The program creates its own port"), mixerVirtual_)) {
-        mixerVirtual_ = true;
-        saveUiSettings();
-    }
+    if (ImGui::Checkbox(tr("Translate"), &enabled)) mixer_.enabled = enabled;
     ImGui::SameLine();
-    if (ImGui::RadioButton(tr("Use ports that already exist (loopMIDI, IAC...)"), !mixerVirtual_)) {
-        mixerVirtual_ = false;
-        saveUiSettings();
-    }
-    if (!mixerVirtual_) {
-        portCombo(tr("Send to"), false, mixerOutName_);
-        portCombo(tr("Listen to"), true, mixerInName_);
-        if (mixerOptions_.faders == joue::mixer::Faders::Sixteen) {
-            portCombo(tr("Send to (second unit)"), false, mixerOut2Name_);
-            portCombo(tr("Listen to (second unit)"), true, mixerIn2Name_);
-        }
-    }
-    ImGui::EndDisabled();
-    if (mixerVirtual_) {
-        std::string why;
-        if (joue::virtualPortsAvailable(why)) {
-            ImGui::TextWrapped("%s", tr("In the DAW choose the MIDI port \"Joue Mackie\" (and \"Joue Mackie 2\" for a second unit) as both the input and the output of the Mackie Control."));
-        } else {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.72f, 0.3f, 1.0f));
-            ImGui::TextWrapped("%s", tr(why.c_str()));
-            ImGui::PopStyleColor();
-            if (ImGui::SmallButton(tr("Get loopMIDI"))) openWithSystem("https://www.tobias-erichsen.de/software/loopmidi.html");
-        }
-    }
+    ImGui::TextDisabled("%s", "|");
+    ImGui::SameLine();
+    if (view.connected) ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), "%s: %s", tr("Connected"), view.connection.c_str());
+    else ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.62f, 1.0f), "%s", tr("Not connected to the DAW"));
+    ImGui::SameLine();
     if (view.connected) {
-        if (ImGui::Button(tr("Disconnect"))) mixer_.disconnect();
+        if (ImGui::SmallButton(tr("Disconnect"))) mixer_.disconnect();
     } else {
-        if (ImGui::Button(tr("Connect"))) {
+        if (ImGui::SmallButton(tr("Connect"))) {
             mixerConnectProblem_.clear();
             connectMixerPorts(mixerConnectProblem_);
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("Refresh the ports"))) refreshMixerPorts();
-    ImGui::TextUnformatted(tr("Try a command on the DAW:"));
-    struct Test {
-        const char* label;
-        int note;
-    };
-    const Test tests[] = {{"Bank <", 46}, {"Bank >", 47}, {"Channel <", 48}, {"Channel >", 49}, {"Up", 96}, {"Down", 97}, {"Select 1", 24}, {"Select 2", 25}, {"Play", 94}, {"Stop", 93}, {"Record", 95}};
-    ImGui::BeginDisabled(!view.connected);
-    for (std::size_t t = 0; t < sizeof tests / sizeof tests[0]; ++t) {
-        if (t > 0) ImGui::SameLine();
-        ImGui::PushID(static_cast<int>(t));
-        if (ImGui::SmallButton(tests[t].label)) mixer_.press(tests[t].note);
-        ImGui::PopID();
-    }
-    if (mixerOptions_.faders == joue::mixer::Faders::Sixteen) {
-        ImGui::SameLine();
-        if (ImGui::SmallButton(tr("Select 1 (second unit)"))) mixer_.press(24, 1);
-        ImGui::SameLine();
-        if (ImGui::SmallButton(tr("Select 2 (second unit)"))) mixer_.press(25, 1);
-    }
+    ImGui::TextDisabled("%s", "|");
     ImGui::SameLine();
-    if (ImGui::SmallButton(tr("First track"))) mixer_.goToFirstTrack();
-    ImGui::EndDisabled();
-    if (view.connected) ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), "%s: %s", tr("Connected"), view.connection.c_str());
+    ImGui::TextColored(mackieModule ? ImVec4(0.5f, 1.0f, 0.5f, 1.0f) : ImVec4(0.6f, 0.6f, 0.62f, 1.0f), "%s", mackieModule ? tr("Mackie module on the instrument") : tr("No Mackie module on the instrument"));
+    if (!live_.listenToPlay) ImGui::TextColored(ImVec4(1.0f, 0.72f, 0.3f, 1.0f), "%s", tr("Needs View > Listen to the Play port (touches) switched on."));
     if (!mixerConnectProblem_.empty()) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", joue::i18n::message(mixerConnectProblem_).c_str());
     if (!view.problem.empty()) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", view.problem.c_str());
     if (!mixerPortsProblem_.empty()) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", mixerPortsProblem_.c_str());
-    ImGui::TextWrapped("%s", tr("The DAW's Mackie Control must use the same two ports the other way round: what the program sends to is the DAW's input, and what it listens to is the DAW's output. On Windows make two ports with loopMIDI, on macOS use the IAC driver."));
     ImGui::Separator();
 
-    bool paused = mixer_.paused;
-    if (ImGui::Checkbox(tr("Pause the log"), &paused)) mixer_.paused = paused;
-    ImGui::SameLine();
-    bool incoming = mixer_.showIncoming;
-    if (ImGui::Checkbox(tr("Show incoming messages"), &incoming)) mixer_.showIncoming = incoming;
-    ImGui::SameLine();
-    if (ImGui::SmallButton(tr("Clear"))) mixer_.clearLog();
-    ImGui::SameLine();
-    if (ImGui::SmallButton(tr("Copy the log"))) {
-        std::string text;
+    std::vector<LiveView::MackieSurface> surfaces = live_.mackieSurfaces();
+    if (!mixerModule && !surfaces.empty()) drawMackieSurfaces(view, surfaces, scale);
+    else drawMixerScaler(view, scale);
+    ImGui::Spacing();
+
+    static bool wasConnected = true;
+    if (wasConnected != view.connected) ImGui::SetNextItemOpen(!view.connected, ImGuiCond_Always);
+    wasConnected = view.connected;
+    if (ImGui::CollapsingHeader(tr("Connection to the DAW"))) {
+        if (!mixerPortsRead_) refreshMixerPorts();
+        auto portCombo = [&](const char* label, bool sources, std::string& chosen) {
+            ImGui::SetNextItemWidth(380.0f * scale);
+            if (ImGui::BeginCombo(label, chosen.empty() ? tr("(none)") : chosen.c_str())) {
+                for (const joue::EndpointInfo& port : mixerPorts_) {
+                    if (port.isSource != sources) continue;
+                    if (ImGui::Selectable(port.displayName.c_str(), port.displayName == chosen)) {
+                        chosen = port.displayName;
+                        saveUiSettings();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        };
+        ImGui::BeginDisabled(view.connected);
+        if (ImGui::RadioButton(tr("The program creates its own port"), mixerVirtual_)) {
+            mixerVirtual_ = true;
+            saveUiSettings();
+        }
+        ImGui::SameLine();
+        if (ImGui::RadioButton(tr("Use ports that already exist (loopMIDI, IAC...)"), !mixerVirtual_)) {
+            mixerVirtual_ = false;
+            saveUiSettings();
+        }
+        if (!mixerVirtual_) {
+            portCombo(tr("Send to"), false, mixerOutName_);
+            portCombo(tr("Listen to"), true, mixerInName_);
+            if (mixerOptions_.faders == joue::mixer::Faders::Sixteen) {
+                portCombo(tr("Send to (second unit)"), false, mixerOut2Name_);
+                portCombo(tr("Listen to (second unit)"), true, mixerIn2Name_);
+            }
+        }
+        ImGui::EndDisabled();
+        if (mixerVirtual_) {
+            std::string why;
+            if (joue::virtualPortsAvailable(why)) {
+                ImGui::TextWrapped("%s", tr("In the DAW choose the MIDI port \"Joue Mackie\" (and \"Joue Mackie 2\" for a second unit) as both the input and the output of the Mackie Control."));
+            } else {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.72f, 0.3f, 1.0f));
+                ImGui::TextWrapped("%s", tr(why.c_str()));
+                ImGui::PopStyleColor();
+                if (ImGui::SmallButton(tr("Get loopMIDI"))) openWithSystem("https://www.tobias-erichsen.de/software/loopmidi.html");
+            }
+        }
+        if (ImGui::Button(tr("Refresh the ports"))) refreshMixerPorts();
+        if (!mixerVirtual_) ImGui::TextWrapped("%s", tr("The DAW's Mackie Control must use the same two ports the other way round: what the program sends to is the DAW's input, and what it listens to is the DAW's output. On Windows make two ports with loopMIDI, on macOS use the IAC driver."));
+        if (ImGui::Checkbox(tr("Switch on by itself when a Mackie Control module is put on the instrument"), &mixerAuto_)) saveUiSettings();
+        if (ImGui::Checkbox(tr("and open this window"), &mixerAutoOpen_)) saveUiSettings();
+    }
+    if (ImGui::CollapsingHeader(tr("Try a command on the DAW"))) {
+        struct Test {
+            const char* label;
+            int note;
+        };
+        const Test tests[] = {{"Bank <", 46}, {"Bank >", 47}, {"Channel <", 48}, {"Channel >", 49}, {"Up", 96}, {"Down", 97}, {"Select 1", 24}, {"Select 2", 25}, {"Play", 94}, {"Stop", 93}, {"Record", 95}};
+        ImGui::BeginDisabled(!view.connected);
+        for (std::size_t t = 0; t < sizeof tests / sizeof tests[0]; ++t) {
+            if (t > 0) ImGui::SameLine();
+            ImGui::PushID(static_cast<int>(t));
+            if (ImGui::SmallButton(tests[t].label)) mixer_.press(tests[t].note);
+            ImGui::PopID();
+        }
+        if (mixerOptions_.faders == joue::mixer::Faders::Sixteen) {
+            ImGui::SameLine();
+            if (ImGui::SmallButton(tr("Select 1 (second unit)"))) mixer_.press(24, 1);
+            ImGui::SameLine();
+            if (ImGui::SmallButton(tr("Select 2 (second unit)"))) mixer_.press(25, 1);
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton(tr("First track"))) mixer_.goToFirstTrack();
+        ImGui::EndDisabled();
+    }
+    if (ImGui::CollapsingHeader(tr("Message log"))) {
+        bool paused = mixer_.paused;
+        if (ImGui::Checkbox(tr("Pause the log"), &paused)) mixer_.paused = paused;
+        ImGui::SameLine();
+        bool incoming = mixer_.showIncoming;
+        if (ImGui::Checkbox(tr("Show incoming messages"), &incoming)) mixer_.showIncoming = incoming;
+        ImGui::SameLine();
+        if (ImGui::SmallButton(tr("Clear"))) mixer_.clearLog();
+        ImGui::SameLine();
+        if (ImGui::SmallButton(tr("Copy the log"))) {
+            std::string text;
+            for (const MixerBridge::Line& line : view.lines) {
+                const char* who = line.kind == MixerBridge::Kind::ToDaw ? "to the DAW" : (line.kind == MixerBridge::Kind::FromDaw ? "from the DAW" : (line.kind == MixerBridge::Kind::ToExtender ? "to the second unit" : (line.kind == MixerBridge::Kind::FromExtender ? "from the second unit" : (line.kind == MixerBridge::Kind::FromScaler ? "from the Scaler" : "note"))));
+                text += std::string(who) + "  " + line.text + "\n";
+            }
+            ImGui::SetClipboardText(text.c_str());
+        }
+        ImGui::BeginChild("##mixerlog", ImVec2(0.0f, 220.0f * scale), true);
         for (const MixerBridge::Line& line : view.lines) {
-            const char* who = line.kind == MixerBridge::Kind::ToDaw ? "to the DAW" : (line.kind == MixerBridge::Kind::FromDaw ? "from the DAW" : (line.kind == MixerBridge::Kind::ToExtender ? "to the second unit" : (line.kind == MixerBridge::Kind::FromExtender ? "from the second unit" : (line.kind == MixerBridge::Kind::FromScaler ? "from the Scaler" : "note"))));
-            text += std::string(who) + "  " + line.text + "\n";
+            std::string text = joue::i18n::message(line.text);
+            if (line.kind == MixerBridge::Kind::Note) {
+                ImGui::TextColored(ImVec4(0.95f, 0.95f, 0.95f, 1.0f), "%s", text.c_str());
+            } else if (line.kind == MixerBridge::Kind::ToDaw) {
+                ImGui::TextColored(ImVec4(0.55f, 0.85f, 1.0f, 1.0f), "%s  %s", tr("to the DAW"), text.c_str());
+            } else if (line.kind == MixerBridge::Kind::FromDaw) {
+                ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.45f, 1.0f), "%s  %s", tr("from the DAW"), text.c_str());
+            } else if (line.kind == MixerBridge::Kind::ToExtender) {
+                ImGui::TextColored(ImVec4(0.45f, 0.8f, 0.95f, 1.0f), "%s  %s", tr("to the second unit"), text.c_str());
+            } else if (line.kind == MixerBridge::Kind::FromExtender) {
+                ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.35f, 1.0f), "%s  %s", tr("from the second unit"), text.c_str());
+            } else {
+                ImGui::TextColored(ImVec4(0.65f, 0.65f, 0.68f, 1.0f), "%s  %s", tr("from the Scaler"), text.c_str());
+            }
         }
-        ImGui::SetClipboardText(text.c_str());
+        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4.0f) ImGui::SetScrollHereY(1.0f);
+        ImGui::EndChild();
     }
-    ImGui::BeginChild("##mixerlog", ImVec2(0.0f, 0.0f), true);
-    for (const MixerBridge::Line& line : view.lines) {
-        std::string text = joue::i18n::message(line.text);
-        if (line.kind == MixerBridge::Kind::Note) {
-            ImGui::TextColored(ImVec4(0.95f, 0.95f, 0.95f, 1.0f), "%s", text.c_str());
-        } else if (line.kind == MixerBridge::Kind::ToDaw) {
-            ImGui::TextColored(ImVec4(0.55f, 0.85f, 1.0f, 1.0f), "%s  %s", tr("to the DAW"), text.c_str());
-        } else if (line.kind == MixerBridge::Kind::FromDaw) {
-            ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.45f, 1.0f), "%s  %s", tr("from the DAW"), text.c_str());
-        } else if (line.kind == MixerBridge::Kind::ToExtender) {
-            ImGui::TextColored(ImVec4(0.45f, 0.8f, 0.95f, 1.0f), "%s  %s", tr("to the second unit"), text.c_str());
-        } else if (line.kind == MixerBridge::Kind::FromExtender) {
-            ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.35f, 1.0f), "%s  %s", tr("from the second unit"), text.c_str());
-        } else {
-            ImGui::TextColored(ImVec4(0.65f, 0.65f, 0.68f, 1.0f), "%s  %s", tr("from the Scaler"), text.c_str());
-        }
-    }
-    if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4.0f) ImGui::SetScrollHereY(1.0f);
-    ImGui::EndChild();
     ImGui::End();
 }
 
