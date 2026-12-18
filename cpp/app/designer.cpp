@@ -1484,6 +1484,22 @@ void Designer::drawInspector() {
             if (ImGui::InputInt(tr("Tag position"), &byteSix, 0, 0)) header.reserved0 = static_cast<std::uint8_t>(std::max(0, std::min(3, byteSix)));
             if (ImGui::IsItemActivated()) pushUndo();
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Where the tag sits in the module, counted from 1 at the left (0 counts as 1). The board says the slot in which it reads the tag, and the module starts at that slot minus this number plus one. The Pro modules have 1 (the Pads and the Grand Fretboard say 0, which counts the same), the Play modules 3."));
+            ImGui::Separator();
+            if (!scriptLoaded_) {
+                scriptText_ = design_.script();
+                scriptLoaded_ = true;
+            }
+            bool hasScript = design_.hasScript();
+            if (ImGui::Checkbox(tr("Start-up script"), &hasScript)) {
+                pushUndo();
+                if (hasScript) design_.setScript(scriptText_); else design_.removeScript();
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("For experiments: the meaning of several parameter numbers is not known."));
+            if (design_.hasScript()) {
+                if (ImGui::InputText(tr("##script"), &scriptText_)) design_.setScript(scriptText_);
+                if (ImGui::IsItemActivated()) pushUndo();
+                ImGui::TextDisabled("%s", tr("Official examples: *.5=1024;  l3.5=1024;l3.2=1;c14.4=0;"));
+            }
             ImGui::TreePop();
         }
     }
@@ -1615,22 +1631,6 @@ void Designer::drawInspector() {
         }
     }
     if (ImGui::CollapsingHeader(tr("Arrange"))) drawArrange();
-    if (ImGui::CollapsingHeader(tr("Script"))) {
-        if (!scriptLoaded_) {
-            scriptText_ = design_.script();
-            scriptLoaded_ = true;
-        }
-        bool hasScript = design_.hasScript();
-        if (ImGui::Checkbox(tr("Start-up script"), &hasScript)) {
-            pushUndo();
-            if (hasScript) design_.setScript(scriptText_); else design_.removeScript();
-        }
-        if (design_.hasScript()) {
-            if (ImGui::InputText(tr("##script"), &scriptText_)) design_.setScript(scriptText_);
-            if (ImGui::IsItemActivated()) pushUndo();
-            ImGui::TextDisabled("%s", tr("Official examples: *.5=1024;  l3.5=1024;l3.2=1;c14.4=0;"));
-        }
-    }
     int errors = 0;
     for (const std::string& line : design_.problems()) errors += line.rfind("Error", 0) == 0 ? 1 : 0;
     std::string checkLabel = errors ? std::string(tr("Check")) + " (" + std::to_string(errors) + " " + tr(errors == 1 ? "error" : "errors") + ")###check" : std::string(tr("Check")) + "###check";

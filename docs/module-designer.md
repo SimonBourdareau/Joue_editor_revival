@@ -38,7 +38,7 @@ Two menus and one line of buttons.
 | **Device** | **Play on the device (temporary)...** (tries the layout now, with no tag), **Write to a tag...** (a blank NTAG216), **Erase a tag...** (a tag that holds a custom layout). They need the **Live instrument** panel open and the Joué connected. **Send to module** is not available. |
 | **Undo**, **Redo** | Every change; also Ctrl+Z and Shift+Ctrl+Z on the surface. The file name and the last message follow. |
 
-The right panel is in sections that fold: **Tools** and **Selected element** are open, **Module**, **Generate**, **Arrange**, **Script** and **Check** are closed. **Check** opens by itself when the layout has an error. In **Module**, **Revision** and **Tag position** are under **Advanced**.
+The right panel is in sections that fold: **Tools** and **Selected element** are open, **Module**, **Generate**, **Arrange** and **Check** are closed. **Check** opens by itself when the layout has an error. In **Module**, **Revision**, **Tag position** and the **Start-up script** are under **Advanced**: the script is optional and for experiments.
 
 ## The surface
 

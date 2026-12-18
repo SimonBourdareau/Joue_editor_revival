@@ -910,4 +910,5 @@ static const char* const kFrench[] = {
     "This type does not fit the elements: choose Area or Custom. The layout is not sent to the board with it.\tCe type ne correspond pas aux éléments : choisissez Area ou Personnalisé. La disposition n'est pas envoyée à la carte avec ce type.",
     "Use Area\tUtiliser Area",
     "Not written: the layout has the type of a {} but not its elements.\nWhy: the board runs code of its own for that type, and stops sending when the elements do not match.\nWhat to do: choose Area or Custom as the Type in the Module section of the designer.	Pas écrit : la disposition a le type d'un {} mais pas ses éléments.\nPourquoi : la carte exécute un code propre à ce type, et cesse d'envoyer quand les éléments ne correspondent pas.\nQue faire : choisissez Area ou Personnalisé comme Type dans la section Module du concepteur.",
+    "For experiments: the meaning of several parameter numbers is not known.\tPour expérimenter : le sens de plusieurs numéros de paramètres n'est pas connu.",
     nullptr};

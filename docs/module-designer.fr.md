@@ -38,7 +38,7 @@ Deux menus et une ligne de boutons.
 | **Appareil** | **Jouer sur l'appareil (temporaire)...** (essaie la disposition tout de suite, sans puce), **Écrire sur une puce...** (une NTAG216 vierge), **Effacer une puce...** (une puce qui contient une disposition personnalisée). Ils demandent le panneau **Instrument en direct** ouvert et le Joué connecté. **Envoyer au module** est indisponible. |
 | **Annuler**, **Rétablir** | Chaque modification ; aussi Ctrl+Z et Maj+Ctrl+Z sur la surface. Suivent le nom du fichier et le dernier message. |
 
-Le panneau de droite est en sections qui se replient : **Outils** et **Élément sélectionné** sont ouvertes, **Module**, **Générer**, **Organiser**, **Script** et **Vérification** sont fermées. **Vérification** s'ouvre seule quand la disposition a une erreur. Dans **Module**, **Révision** et **Position de la puce** sont sous **Avancé**.
+Le panneau de droite est en sections qui se replient : **Outils** et **Élément sélectionné** sont ouvertes, **Module**, **Générer**, **Organiser** et **Vérification** sont fermées. **Vérification** s'ouvre seule quand la disposition a une erreur. Dans **Module**, **Révision**, **Position de la puce** et le **Script de démarrage** sont sous **Avancé** : le script est facultatif et sert à expérimenter.
 
 ## La surface
 
