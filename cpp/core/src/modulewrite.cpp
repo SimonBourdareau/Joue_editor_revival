@@ -98,6 +98,7 @@ PushReport writeBlankTag(Device& device, TransferClient& client, int slot, const
     }
     if (layout.size() > Design::MaxBlobBytes) return failure("Not written: the layout is larger than the 888 bytes a tag holds.\nWhat to do: remove some elements, then try again.");
     if (layout[0] == 0) return failure("Not written: the layout has no module type.\nWhat to do: choose a Type in the Module section of the designer, then try again.");
+    if (!typeFitsLayout(layout)) return failure("Not written: the layout has the type of a " + moduleName(layout[0]) + " but not its elements.\nWhy: the board runs code of its own for that type, and stops sending when the elements do not match.\nWhat to do: choose Area or Custom as the Type in the Module section of the designer.");
 
     client.setTimeout(std::chrono::milliseconds(2500));
     auto id = device.moduleSerial(slot);
@@ -163,6 +164,17 @@ bool looksLikeNewTag(const Bytes& blob) {
 }
 
 bool announcementMayBeNewTag(int type) { return type == 3; }
+
+bool typeFitsLayout(const Bytes& layout, int type) {
+    if (type == 1 || isCustomModuleType(type)) return true;
+    const ModuleBindings* bindings = moduleBindings(type);
+    if (!bindings || layout.empty()) return false;
+    Bytes copy = layout;
+    copy[0] = static_cast<std::uint8_t>(type);
+    return structureMatches(*bindings, copy);
+}
+
+bool typeFitsLayout(const Bytes& layout) { return !layout.empty() && typeFitsLayout(layout, layout[0]); }
 
 bool hasRevivalMark(const Bytes& blob) { return blob.size() >= InstrumentHeader::Length && blob[7] == RevivalMark; }
 

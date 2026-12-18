@@ -350,7 +350,8 @@ void Designer::drawToolbar() {
         ImGui::BulletText("%s", tr("It goes to slot 1 after power-up."));
         ImGui::BulletText("%s", tr("Lost at a reset, or when a module is inserted or removed."));
         ImGui::Spacing();
-        bool bad = false;
+        bool badType = !joue::typeFitsLayout(design_.toBytes());
+        bool bad = badType;
         for (const std::string& line : design_.problems()) bad = bad || line.rfind("Error", 0) == 0;
         ImGui::BeginDisabled(bad);
         if (ImGui::Button(tr("Send"))) {
@@ -360,7 +361,7 @@ void Designer::drawToolbar() {
         ImGui::EndDisabled();
         if (bad) {
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("The layout has an error (see Check)."));
+            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", badType ? tr("This type does not fit the elements: choose Area or Custom. The layout is not sent to the board with it.") : tr("The layout has an error (see Check)."));
         }
         ImGui::SameLine();
         if (ImGui::Button(tr("Cancel"))) ImGui::CloseCurrentPopup();
@@ -1063,7 +1064,8 @@ void Designer::drawTagWindow() {
     ImGui::Checkbox(tr("Mark the tag as written by Joué Revival (it can then be erased and written again)"), &markTag_);
     ImGui::TextDisabled("%s", tr("The mark is one byte of the module header. If the board or another editor does not accept it, untick it."));
     ImGui::Checkbox(tr("A blank tag is in this slot, and no module"), &tagConfirmed_);
-    bool bad = false;
+    bool badType = !joue::typeFitsLayout(design_.toBytes());
+    bool bad = badType;
     for (const std::string& line : design_.problems()) bad = bad || line.rfind("Error", 0) == 0;
     bool ready = canWriteTag && canWriteTag();
     ImGui::BeginDisabled(bad || !tagConfirmed_ || !ready || !slotAllows || !fits);
@@ -1077,7 +1079,8 @@ void Designer::drawTagWindow() {
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button(tr("Close"))) ImGui::CloseCurrentPopup();
-    if (bad) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("The layout has an error (see Check)."));
+    if (badType) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("This type does not fit the elements: choose Area or Custom. The layout is not sent to the board with it."));
+    else if (bad) ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", tr("The layout has an error (see Check)."));
     if (loadStatus && !loadStatus().empty()) drawOutcome(loadStatus());
     ImGui::EndPopup();
 }
@@ -1316,6 +1319,7 @@ void Designer::drawInspector() {
             ImGui::TextDisabled("%s", tr("Nothing selected."));
         }
     }
+    if (!joue::typeFitsLayout(design_.toBytes())) ImGui::SetNextItemOpen(true, ImGuiCond_Always);
     if (ImGui::CollapsingHeader(tr("Module"))) {
         int slots = design_.slots();
         ImGui::SetNextItemWidth(70 * scale);
@@ -1326,7 +1330,9 @@ void Designer::drawInspector() {
         ImGui::SetNextItemWidth(190 * scale);
         std::string typeText = joue::isCustomModuleType(header.type) ? std::string(tr("Custom")) + " (" + std::to_string(header.type) + ")" : joue::moduleName(header.type);
         if (ImGui::BeginCombo(tr("Type"), typeText.c_str())) {
+            joue::Bytes current = design_.toBytes();
             for (int t : KnownTypes) {
+                if (!joue::typeFitsLayout(current, t) && header.type != t) continue;
                 if (ImGui::Selectable(joue::moduleName(t).c_str(), header.type == t)) {
                     pushUndo();
                     header.type = static_cast<std::uint8_t>(t);
@@ -1338,7 +1344,16 @@ void Designer::drawInspector() {
             }
             ImGui::EndCombo();
         }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("A type of a manufacturer's module makes the other editors take your layout for that module (a Pro Area, for instance). Custom is a type that no module has: they show an unknown module. Untried on the instrument: if the board does not accept it, take a type from the list."));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Your own layouts take Area or Custom. A manufacturer's type is offered only while the layout still has that module's elements (opened from an original or from the instrument): the board runs code of its own for some types, and a Scaler type on other elements makes it stop sending."));
+        if (!joue::typeFitsLayout(design_.toBytes())) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.4f, 1.0f));
+            ImGui::TextWrapped("%s", tr("This type does not fit the elements: choose Area or Custom. The layout is not sent to the board with it."));
+            ImGui::PopStyleColor();
+            if (ImGui::SmallButton(tr("Use Area"))) {
+                pushUndo();
+                header.type = 1;
+            }
+        }
         ImGui::SetNextItemWidth(70 * scale);
         int colorId = header.color;
         if (ImGui::InputInt(tr("Colour"), &colorId, 1, 1)) {

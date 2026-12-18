@@ -40,6 +40,9 @@ PushReport writeBlankTag(Device& device, TransferClient& client, int slot, const
 // unknown module instead of taking it for a Pro Area. The program treats every type from here up as one of its own layouts.
 constexpr int CustomModuleType = 200;
 inline bool isCustomModuleType(int type) { return type >= CustomModuleType; }
+// A layout may carry a manufacturer's type only when it has that module's structure: the board runs code of its own for some types (a Scaler type on other elements makes it stop sending).
+bool typeFitsLayout(const Bytes& layout);
+bool typeFitsLayout(const Bytes& layout, int type);
 
 // The byte of the module header that Joué Revival sets (the second reserved byte, offset 7, which is zero in every module that has been read) on a tag it
 // writes. A tag with the mark can be erased and written again, even when its layout is that of a manufacturer's module, since it is a copy that Revival made.
