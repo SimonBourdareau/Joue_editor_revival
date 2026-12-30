@@ -2,6 +2,8 @@
 
 Joué Revival peut faire de l'instrument une surface de contrôle pour un DAW qui parle **Mackie Control** (Bitwig Studio, Ableton Live, Reaper, Logic...) : faders, transport, solo, mute, armement, panoramique, banques et noms de pistes. C'est un **aperçu** : les préréglages du Scaler et du Grand Clavier ont été essayés avec Bitwig sous Windows ; les autres n'ont pas été essayés sur un vrai module.
 
+![La fenêtre Mackie Control](mackie-preview-fr.png)
+
 ## Démarrage rapide
 
 1. Dans la bibliothèque, ouvrez le dossier **Mackie presets** (sous les préréglages d'usine Play), choisissez *Mackie Control: <votre module>*, posez le module sur l'instrument et appuyez sur **Envoyer vers le Joué...**. Les préréglages sont verrouillés ; **Dupliquer** en fait une copie modifiable.

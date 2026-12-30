@@ -2,6 +2,8 @@
 
 Joué Revival can make the instrument a control surface for a DAW that speaks **Mackie Control** (Bitwig Studio, Ableton Live, Reaper, Logic...): faders, transport, solo, mute, arm, pan, banks and track names. It is a **preview**: the Scaler and Grand Clavier presets have been tried with Bitwig on Windows; the other presets have not been tried on a real module.
 
+![The Mackie Control window](mackie-preview.png)
+
 ## Quick start
 
 1. In the library open the folder **Mackie presets** (below the Play factory presets), select *Mackie Control: <your module>*, put the module on the instrument and press **Upload to Joué...**. The presets are locked; **Duplicate** makes an editable copy.

@@ -8,6 +8,10 @@ Joué Revival reads and edits the preset libraries of the original Joué Editor,
 
 [![Joué Revival: the library, the live instrument and the settings of a module](docs/editor-preview.png)](docs/editor-preview.png)
 
+| [Module designer](docs/module-designer.md) | [Mackie Control](docs/mixer-bridge.md) |
+|---|---|
+| [![The module designer](docs/designer-preview.png)](docs/designer-preview.png) | [![The Mackie Control window](docs/mackie-preview.png)](docs/mackie-preview.png) |
+
 ## At a glance
 
 - **Editor:** `cpp/app` is a Dear ImGui program in C++17; `cpp/core` is the engine (MIDI/SysEx transfer, module layouts, library files).

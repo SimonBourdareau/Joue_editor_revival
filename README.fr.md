@@ -8,6 +8,10 @@ Joué Revival lit et modifie les bibliothèques de préréglages de l'éditeur J
 
 ![Joué Revival : la bibliothèque, l'instrument en direct et les réglages d'un module](docs/editor-preview-fr.png)
 
+| [Concepteur de modules](docs/module-designer.fr.md) | [Mackie Control](docs/mixer-bridge.fr.md) |
+|---|---|
+| [![Le concepteur de modules](docs/designer-preview-fr.png)](docs/designer-preview-fr.png) | [![La fenêtre Mackie Control](docs/mackie-preview-fr.png)](docs/mackie-preview-fr.png) |
+
 ## En bref
 
 - **Éditeur :** `cpp/app` est un programme Dear ImGui en C++17 ; `cpp/core` est le moteur (transfert MIDI/SysEx, dispositions de modules, fichiers de bibliothèque).
