@@ -353,6 +353,11 @@ std::string readFile(const fs::path& path) {
     return buffer.str();
 }
 
+struct FileKind {
+    const char* label;
+    const char* patterns;
+};
+
 #ifdef _WIN32
 }  // namespace
 #include <windows.h>
@@ -373,11 +378,31 @@ std::string utf8(const wchar_t* text) {
 
 bool dialogsAvailable() { return true; }
 
-std::optional<std::string> chooseOpenFile() {
+std::wstring wide(const std::string& text) {
+    int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+    std::wstring out(static_cast<std::size_t>(size > 0 ? size : 1), L'\0');
+    if (size > 0) MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, out.data(), size);
+    out.resize(out.empty() ? 0 : out.size() - 1);
+    return out;
+}
+
+std::wstring dialogFilter(const std::vector<FileKind>& kinds, bool withAll) {
+    std::wstring filter;
+    for (const FileKind& kind : kinds) {
+        filter += wide(kind.label) + L'\0';
+        filter += wide(kind.patterns) + L'\0';
+    }
+    if (withAll) filter += std::wstring(L"All files") + L'\0' + L"*.*" + L'\0';
+    filter += L'\0';
+    return filter;
+}
+
+std::optional<std::string> chooseOpenFile(const std::vector<FileKind>& kinds) {
     wchar_t file[4096] = L"";
+    std::wstring filter = dialogFilter(kinds, true);
     OPENFILENAMEW dialog{};
     dialog.lStructSize = sizeof dialog;
-    dialog.lpstrFilter = L"Joue library (*.xml)\0*.xml\0All files\0*.*\0";
+    dialog.lpstrFilter = filter.c_str();
     dialog.lpstrFile = file;
     dialog.nMaxFile = 4096;
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
@@ -385,18 +410,24 @@ std::optional<std::string> chooseOpenFile() {
     return utf8(file);
 }
 
-std::optional<std::string> chooseSaveFile() {
-    wchar_t file[4096] = L"library.xml";
+std::optional<std::string> chooseSaveFile(const std::vector<FileKind>& kinds, const std::string& defaultName) {
+    wchar_t file[4096] = L"";
+    std::wstring name = wide(defaultName);
+    std::wcsncpy(file, name.c_str(), 4095);
+    std::wstring filter = dialogFilter(kinds, false);
+    std::wstring extension = wide(std::filesystem::path(defaultName).extension().string());
+    if (!extension.empty() && extension[0] == L'.') extension.erase(0, 1);
     OPENFILENAMEW dialog{};
     dialog.lStructSize = sizeof dialog;
-    dialog.lpstrFilter = L"Joue library (*.xml)\0*.xml\0";
+    dialog.lpstrFilter = filter.c_str();
     dialog.lpstrFile = file;
     dialog.nMaxFile = 4096;
-    dialog.lpstrDefExt = L"xml";
+    dialog.lpstrDefExt = extension.c_str();
     dialog.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
     if (!GetSaveFileNameW(&dialog)) return std::nullopt;
     return utf8(file);
 }
+
 #else
 // Native file dialogs through the system's own helpers; returns nothing when cancelled or unavailable.
 std::optional<std::string> runDialog(const std::string& command) {
@@ -433,22 +464,65 @@ bool dialogsAvailable() {
 #endif
 }
 
-std::optional<std::string> chooseOpenFile() {
+std::string quotedForShell(const std::string& text) {
+    std::string quoted = "'";
+    for (char c : text) quoted += c == '\'' ? std::string("'\\''") : std::string(1, c);
+    return quoted + "'";
+}
+
+std::optional<std::string> chooseOpenFile(const std::vector<FileKind>& kinds) {
 #ifdef __APPLE__
-    return runDialog("osascript -e 'POSIX path of (choose file with prompt \"Open a Joue library (library.xml)\")' 2>/dev/null");
+    std::string types;
+    for (const FileKind& kind : kinds) {
+        std::string patterns = kind.patterns;
+        std::size_t at = 0;
+        while ((at = patterns.find("*.", at)) != std::string::npos) {
+            std::size_t end = patterns.find(';', at);
+            std::string extension = patterns.substr(at + 2, end == std::string::npos ? std::string::npos : end - at - 2);
+            types += (types.empty() ? "\"" : ", \"") + extension + "\"";
+            at += 2;
+        }
+    }
+    return runDialog("osascript -e 'POSIX path of (choose file with prompt \"" + std::string(kinds.empty() ? "Open" : kinds[0].label) + "\" of type {" + types + "})' 2>/dev/null");
 #else
-    return runDialog("zenity --file-selection --title='Open a Joue library' 2>/dev/null");
+    std::string filters;
+    for (const FileKind& kind : kinds) {
+        std::string patterns = kind.patterns;
+        for (char& c : patterns) {
+            if (c == ';') c = ' ';
+        }
+        filters += " --file-filter=" + quotedForShell(std::string(kind.label) + " | " + patterns);
+    }
+    return runDialog("zenity --file-selection" + filters + " --file-filter='All files | *' 2>/dev/null");
 #endif
 }
 
-std::optional<std::string> chooseSaveFile() {
+std::optional<std::string> chooseSaveFile(const std::vector<FileKind>& kinds, const std::string& defaultName) {
 #ifdef __APPLE__
-    return runDialog("osascript -e 'POSIX path of (choose file name with prompt \"Export library as\" default name \"library.xml\")' 2>/dev/null");
+    (void)kinds;
+    return runDialog("osascript -e 'POSIX path of (choose file name with prompt \"Save as\" default name \"" + defaultName + "\")' 2>/dev/null");
 #else
-    return runDialog("zenity --file-selection --save --confirm-overwrite --filename=library.xml 2>/dev/null");
+    std::string filters;
+    for (const FileKind& kind : kinds) {
+        std::string patterns = kind.patterns;
+        for (char& c : patterns) {
+            if (c == ';') c = ' ';
+        }
+        filters += " --file-filter=" + quotedForShell(std::string(kind.label) + " | " + patterns);
+    }
+    return runDialog("zenity --file-selection --save --confirm-overwrite --filename=" + quotedForShell(defaultName) + filters + " 2>/dev/null");
 #endif
 }
 #endif
+
+const std::vector<FileKind> LibraryFiles = {{"Joue library (*.xml)", "*.xml"}};
+const std::vector<FileKind> LayoutFiles = {{"Module layout (*.bin, *.jouemod)", "*.bin;*.jouemod"}};
+const std::vector<FileKind> LayoutSaveFiles = {{"Module layout (*.bin)", "*.bin"}, {"Shared module (*.jouemod)", "*.jouemod"}};
+const std::vector<FileKind> BundleFiles = {{"Shared module (*.jouemod)", "*.jouemod"}};
+const std::vector<FileKind> PdfFiles = {{"PDF (*.pdf)", "*.pdf"}};
+
+std::optional<std::string> chooseOpenFile() { return chooseOpenFile(LibraryFiles); }
+std::optional<std::string> chooseSaveFile() { return chooseSaveFile(LibraryFiles, "library.xml"); }
 
 }  // namespace
 
@@ -473,8 +547,10 @@ Editor::Editor(EditorOptions options) : options_(std::move(options)) {
     libraryPath_ = (fs::path(options_.dataDir) / "library.xml").string();
     pendingElement_ = options_.element;
     if (dialogsAvailable()) {
-        designer_.chooseOpen = [] { return chooseOpenFile(); };
-        designer_.chooseSave = [] { return chooseSaveFile(); };
+        designer_.chooseOpen = [] { return chooseOpenFile(LayoutFiles); };
+        designer_.chooseSave = [] { return chooseSaveFile(LayoutSaveFiles, "layout.bin"); };
+        designer_.chooseShare = [] { return chooseSaveFile(BundleFiles, "layout.jouemod"); };
+        designer_.choosePdf = [] { return chooseSaveFile(PdfFiles, "layout.pdf"); };
     }
     designer_.openExternally = [](const std::string& path) { openWithSystem(path); };
     designer_.canLoadTemporarily = [this] { return live_.open && live_.canLoadTemporarily() && !live_.playBoard(); };

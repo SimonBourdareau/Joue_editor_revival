@@ -288,6 +288,15 @@ void Designer::drawToolbar() {
             if (chooseSave && ImGui::MenuItem(tr("Save as..."))) {
                 if (auto picked = chooseSave()) saveFile(*picked);
             }
+            if (chooseShare && ImGui::MenuItem(tr("Share as .jouemod..."))) {
+                if (auto picked = chooseShare()) {
+                    std::filesystem::path chosen(*picked);
+                    if (chosen.extension() != ".jouemod") chosen.replace_extension(".jouemod");
+                    std::string keep = path_;
+                    if (!saveFile(chosen.string())) path_ = keep;
+                }
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("One file with the layout, a few lines about it and its print, to share. Not for a manufacturer's layout."));
             ImGui::Separator();
             if (ImGui::MenuItem(tr("Print..."))) pending = "print";
             if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Print the layout at real size: a PDF with the page in exact millimetres, to print at 100 %%."));
@@ -942,10 +951,10 @@ void Designer::drawPrintWindow() {
     ImGui::Checkbox(tr("Crop marks and scale bar"), &printMarks_);
     ImGui::SetNextItemWidth(430.0f * scale);
     ImGui::InputText(tr("##pdfpath"), &printPath_);
-    if (chooseSave) {
+    if (choosePdf) {
         ImGui::SameLine();
         if (ImGui::Button(tr("Browse..."))) {
-            if (auto picked = chooseSave()) {
+            if (auto picked = choosePdf()) {
                 std::filesystem::path chosen(*picked);
                 if (chosen.extension() != ".pdf") chosen.replace_extension(".pdf");
                 printPath_ = chosen.string();

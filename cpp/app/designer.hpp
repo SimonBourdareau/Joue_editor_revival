@@ -12,6 +12,7 @@ class Designer {
 public:
     bool open = false;
     std::function<std::optional<std::string>()> chooseOpen, chooseSave;
+    std::function<std::optional<std::string>()> chooseShare, choosePdf;
 
     // Opens a file with the program the system uses for it (set by the editor).
     std::function<void(const std::string&)> openExternally;

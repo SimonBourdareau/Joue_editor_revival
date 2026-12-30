@@ -34,7 +34,7 @@ Deux menus et une ligne de boutons.
 
 | Où | Quoi |
 |---|---|
-| **Fichier** | **Nouveau** (une disposition vide de 1, 2 ou 3 emplacements, ou **À partir d'un original**, **Depuis l'instrument**, **D'un module enregistré** : voir plus bas), **Ouvrir...**, **Enregistrer**, **Enregistrer sous...**, **Imprimer...** (un PDF à la taille réelle), et un champ pour taper un chemin. |
+| **Fichier** | **Nouveau** (une disposition vide de 1, 2 ou 3 emplacements, ou **À partir d'un original**, **Depuis l'instrument**, **D'un module enregistré** : voir plus bas), **Ouvrir...**, **Enregistrer**, **Enregistrer sous...**, **Partager en .jouemod...**, **Imprimer...** (un PDF à la taille réelle), et un champ pour taper un chemin. |
 | **Appareil** | **Jouer sur l'appareil (temporaire)...** (essaie la disposition tout de suite, sans puce), **Écrire sur une puce...** (une NTAG216 vierge), **Effacer une puce...** (une puce qui contient une disposition personnalisée). Ils demandent le panneau **Instrument en direct** ouvert et le Joué connecté. **Envoyer au module** est indisponible. |
 | **Annuler**, **Rétablir** | Chaque modification ; aussi Ctrl+Z et Maj+Ctrl+Z sur la surface. Suivent le nom du fichier et le dernier message. |
 
@@ -195,7 +195,7 @@ Rien n'est lu ni écrit sur la puce pendant l'enregistrement. Si un module est a
 
 ## Partager un module : .jouemod
 
-**Enregistrer sous...** avec un nom en `.jouemod` fait un seul fichier avec la disposition, quelques lignes de description et son impression (PDF). **Ouvrir** le lit. C'est un zip ; son `layout.bin` est le blob du module. La disposition d'un fabricant est refusée : ne partagez que vos propres créations.
+**Fichier > Partager en .jouemod...** fait un seul fichier avec la disposition, quelques lignes de description et son impression (PDF). **Ouvrir** le lit. C'est un zip ; son `layout.bin` est le blob du module. La disposition d'un fabricant est refusée : ne partagez que vos propres créations.
 
 ## La marque
 

@@ -34,7 +34,7 @@ Two menus and one line of buttons.
 
 | Where | What |
 |---|---|
-| **File** | **New** (an empty layout of 1, 2 or 3 slots, or **From an original**, **From the instrument**, **From a saved module**: see below), **Open...**, **Save**, **Save as...**, **Print...** (a PDF at real size), and a field to type a file path. |
+| **File** | **New** (an empty layout of 1, 2 or 3 slots, or **From an original**, **From the instrument**, **From a saved module**: see below), **Open...**, **Save**, **Save as...**, **Share as .jouemod...**, **Print...** (a PDF at real size), and a field to type a file path. |
 | **Device** | **Play on the device (temporary)...** (tries the layout now, with no tag), **Write to a tag...** (a blank NTAG216), **Erase a tag...** (a tag that holds a custom layout). They need the **Live instrument** panel open and the Joué connected. **Send to module** is not available. |
 | **Undo**, **Redo** | Every change; also Ctrl+Z and Shift+Ctrl+Z on the surface. The file name and the last message follow. |
 
@@ -195,7 +195,7 @@ Nothing is read or written on the tag while saving. If a module is announced but
 
 ## Sharing a module: .jouemod
 
-**Save as...** with a name ending in `.jouemod` makes one file with the layout, a few lines describing it and its print (PDF). **Open** reads it. The file is a zip; its `layout.bin` is the module blob. A manufacturer's layout is refused, so share your own designs only.
+**File > Share as .jouemod...** makes one file with the layout, a few lines describing it and its print (PDF). **Open** reads it. The file is a zip; its `layout.bin` is the module blob. A manufacturer's layout is refused, so share your own designs only.
 
 ## The mark
 

@@ -911,4 +911,6 @@ static const char* const kFrench[] = {
     "Use Area\tUtiliser Area",
     "Not written: the layout has the type of a {} but not its elements.\nWhy: the board runs code of its own for that type, and stops sending when the elements do not match.\nWhat to do: choose Area as the Type in the Module section of the designer.	Pas écrit : la disposition a le type d'un {} mais pas ses éléments.\nPourquoi : la carte exécute un code propre à ce type, et cesse d'envoyer quand les éléments ne correspondent pas.\nQue faire : choisissez Area comme Type dans la section Module du concepteur.",
     "For experiments: the meaning of several parameter numbers is not known.\tPour expérimenter : le sens de plusieurs numéros de paramètres n'est pas connu.",
+    "Share as .jouemod...\tPartager en .jouemod...",
+    "One file with the layout, a few lines about it and its print, to share. Not for a manufacturer's layout.\tUn seul fichier avec la disposition, quelques lignes de description et son impression, à partager. Pas pour la disposition d'un fabricant.",
     nullptr};
