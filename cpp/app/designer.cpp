@@ -300,18 +300,20 @@ void Designer::drawToolbar() {
             ImGui::Separator();
             if (ImGui::MenuItem(tr("Print..."))) pending = "print";
             if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Print the layout at real size: a PDF with the page in exact millimetres, to print at 100 %%."));
-            ImGui::Separator();
-            ImGui::TextDisabled("%s", tr("File path:"));
-            ImGui::SetNextItemWidth(330 * scale);
-            ImGui::InputText(tr("##path"), &path_);
-            if (ImGui::Button(tr("Open##pathopen"))) {
-                openFile(path_);
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button(tr("Save##pathsave"))) {
-                saveFile(path_);
-                ImGui::CloseCurrentPopup();
+            if (!chooseOpen || !chooseSave) {
+                ImGui::Separator();
+                ImGui::TextDisabled("%s", tr("File path:"));
+                ImGui::SetNextItemWidth(330 * scale);
+                ImGui::InputText(tr("##path"), &path_);
+                if (ImGui::Button(tr("Open##pathopen"))) {
+                    openFile(path_);
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("Save##pathsave"))) {
+                    saveFile(path_);
+                    ImGui::CloseCurrentPopup();
+                }
             }
             ImGui::EndMenu();
         }
