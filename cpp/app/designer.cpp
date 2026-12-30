@@ -304,12 +304,12 @@ void Designer::drawToolbar() {
             ImGui::TextDisabled("%s", tr("File path:"));
             ImGui::SetNextItemWidth(330 * scale);
             ImGui::InputText(tr("##path"), &path_);
-            if (ImGui::Button(tr("Open"))) {
+            if (ImGui::Button(tr("Open##pathopen"))) {
                 openFile(path_);
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button(tr("Save"))) {
+            if (ImGui::Button(tr("Save##pathsave"))) {
                 saveFile(path_);
                 ImGui::CloseCurrentPopup();
             }
